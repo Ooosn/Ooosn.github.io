@@ -75,7 +75,7 @@ window.COSMOS = {
       authors: ['Yiyan Wang', 'et al.'], project: '',
       title: 'Self-Evolving Gaussian Skeletal Fields for Motion-Driven Rigging',
       line: 'A standard, editable skeletal rig recovered from nothing but a moving mesh.',
-      media: { still: 'assets/media/evorig-three.jpg', film: 'assets/media/evorig-three.mp4', light: true },
+      media: { still: 'assets/media/evorig-page.jpg', film: 'assets/media/evorig-page.mp4', light: true },
     },
     {
       id: 'anigroom', kind: 'work', area: 'generation', name: 'AniGroom', tag: 'Fur', born: 2026.88, color: '#ff9f6b',
@@ -84,7 +84,7 @@ window.COSMOS = {
       authors: ['Yiyan Wang', 'et al.'], project: '',
       title: 'RGB-Driven Fur Reconstruction for 3D Animal Assets',
       line: 'From images of an animal to explicit fur strands you can edit, animate, and stroke in real time.',
-      media: { still: 'assets/media/anigroom-run.jpg', film: 'assets/media/anigroom-run.mp4', light: true },
+      media: { still: 'assets/media/anigroom-image.jpg', film: 'assets/media/anigroom-image.mp4', light: true },
     },
   ],
 

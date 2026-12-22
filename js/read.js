@@ -273,11 +273,11 @@
   main.addEventListener('click', (ev) => {
     const b = ev.target.closest('button');
     if (!b) return;
-    if (b.dataset.film) { if (b.classList.contains('is-playing')) { b.dataset.stopped = '1'; pause(b); } else { delete b.dataset.stopped; play(b); } }
+    if (b.dataset.film) { if (b.classList.contains('is-playing')) pause(b); else play(b); }
   });
 
-  // the film of the paper being read runs; it is fetched only once somebody stays with that paper for a moment
-  const films = [...main.querySelectorAll('[data-film]')], saving = !!(navigator.connection && navigator.connection.saveData);
+  // a film runs when it is pressed, one at a time, and is fetched only then
+  const films = [...main.querySelectorAll('[data-film]')];
   let restT = 0, movedAt = 0;
   function play(b) {
     for (const o of films) if (o !== b) pause(o);
@@ -289,12 +289,10 @@
   function pause(b) { const v = b.querySelector('video'); if (v && !v.paused) v.pause(); b.classList.remove('is-playing'); }
   function rested() {
     clearTimeout(restT);
-    const own = onRow && onRow.el.querySelector('[data-film]');
-    // films are stopped and started only while the page is still: either can hold it up for a moment, and in motion that is felt
+    // a film nobody sees any more stops, but only once the page is still: stopping it can hold the page up for a moment, and in motion that is felt
     restT = setTimeout(() => {
       if (place === 'in' || performance.now() - movedAt < 400) { rested(); return; }
-      for (const b of films) if (b !== own) pause(b);
-      if (own && !saving && !calm && !own.dataset.stopped && place === 'text' && !document.hidden) play(own);
+      for (const b of films) { const r = b.getBoundingClientRect(); if (place !== 'text' || r.bottom < 0 || r.top > window.innerHeight) pause(b); }
     }, 450);
   }
 

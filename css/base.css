@@ -98,6 +98,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .links a { border-bottom: 1px solid rgba(255, 255, 255, 0.28); transition: border-color 0.2s, color 0.2s; }
 .links a:hover { color: var(--accent); border-color: currentColor; }
 .links span { color: var(--dim); }
+/* the way to the paper's own page, in the paper's colour and a little darker than the name of the conference */
+.paper .links a { color: color-mix(in srgb, var(--c) 84%, #0a0b10); border-color: color-mix(in srgb, var(--c) 34%, transparent); }
+.paper .links a:hover { color: var(--c); border-color: currentColor; }
 .by sup { font-size: 0.8em; line-height: 0; vertical-align: 0.28em; }
 
 .paper { display: grid; grid-template-columns: minmax(200px, 38%) 1fr; gap: 26px; align-items: center; margin-top: 34px; }
@@ -106,7 +109,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .paper:not(.is-on):not(:hover):not(:focus-within) > *:not(.fig) { opacity: 0.72; }
 /* a picture is dimmed by a veil in front of it: a film that is made transparent itself stops the whole page for a moment */
 .fig::before { content: ""; position: absolute; z-index: 1; inset: 0; background: var(--bg); opacity: 0; transition: opacity 0.35s; pointer-events: none; }
-.paper:not(.is-on):not(:hover):not(:focus-within) > .fig::before { opacity: 0.28; }
+.paper:not(.is-on):not(:hover):not(:focus-within) > .fig:not(.is-playing)::before { opacity: 0.28; }
 .paper .title { max-width: 380px; }
 
 .fig { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; }
@@ -123,7 +126,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .pane::after { box-shadow: 0 0 28px color-mix(in srgb, var(--c) 16%, transparent); opacity: 0; }
 .is-lit .pane::before, .is-lit .pane::after { opacity: 1; }
 .fig img, .fig video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; }
-.fig svg { position: absolute; right: 8px; bottom: 8px; z-index: 2; width: 28px; height: 28px; padding: 6px; border-radius: 50%; background: rgba(5, 6, 8, 0.72); color: #fff; transition: opacity 0.2s; }
+.fig svg { position: absolute; left: 50%; top: 50%; z-index: 2; width: 40px; height: 40px; margin: -20px 0 0 -20px; padding: 9px; border-radius: 50%; background: rgba(5, 6, 8, 0.5); color: #fff; transition: opacity 0.2s, background-color 0.2s; }
+.fig:hover svg { background-color: rgba(5, 6, 8, 0.82); }
 .fig video { opacity: 0; transition: opacity 0.35s; }
 /* not quite 1: a film that is fully opaque gets a layer of its own from the graphics card, and the page stops for a moment when the edge of the window cuts it */
 .fig.is-live video { opacity: 0.99; }

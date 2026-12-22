@@ -3,9 +3,8 @@
 /.claude/
 /assets/media/*
 !/assets/media/anigroom-run.*
-!/assets/media/evorig-s.jpg
-!/assets/media/evorig.mp4
-!/assets/media/gaussolve-s.jpg
+!/assets/media/evorig-gauss.*
+!/assets/media/gaussolve-sub.*
 !/assets/media/geofield-flow.*
 !/assets/media/i2vfocal-io.*
 !/assets/media/loftgs-six.*

@@ -56,7 +56,7 @@ window.COSMOS = {
       authors: ['Yiyan Wang', 'Haohan Liu', 'Tetsuo Shibuya'],
       title: 'Neural Dissolve Fields for Hybrid Scene Rendering',
       line: 'A learned field dissolves the mesh where views disagree, and Gaussians refill the gap.',
-      media: { still: 'assets/media/gaussolve-s.jpg' },
+      media: { still: 'assets/media/gaussolve-sub.jpg', film: 'assets/media/gaussolve-sub.mp4' },
       links: [
         { label: 'Paper', href: 'https://arxiv.org/abs/2611.07049' },
         { label: 'Project', href: 'https://ooosn.github.io/gaussians-can-subtract/' },
@@ -78,7 +78,7 @@ window.COSMOS = {
       status: 'forming', venue: 'Under review',
       title: 'Self-Evolving Gaussian Skeletal Fields for Motion-Driven Rigging',
       line: 'A standard, editable skeletal rig recovered from nothing but a moving mesh.',
-      media: { still: 'assets/media/evorig-s.jpg', film: 'assets/media/evorig.mp4', light: true },
+      media: { still: 'assets/media/evorig-gauss.jpg', film: 'assets/media/evorig-gauss.mp4' },
       links: [],
     },
     {

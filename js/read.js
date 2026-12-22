@@ -7,7 +7,7 @@
    Read.open          0 on the first screen, 1 once the planet sits in its corner
    Read.gather        0..1, how far the stars are drawn together before they pour
    Read.pour          0..1, the stars on their way from the planet to the text; 0 and 1 are both at rest
-   Read.bed           the bed of the unrolled river: on the page it leaves the planet at x = from and goes over the text in one sweep (curve: its points, long: its length, y: its
+   Read.bed           the bed of the unrolled river: on the page it leaves the planet at x = from and goes over the text, out of the window and back (curve: its points, long: its length, y: its
                       highest, r: how far down it reaches; 0: no room for that), then down at x, w wide; words = right edge of the text
    Read.gaps          where nothing is written, between the chapters and after the end: [from, to] on the page
    Read.figs          the pictures: { el, id, c, x, y, w, h } on the page, c = colour of the paper
@@ -107,7 +107,7 @@
     if (!phone()) {                                        // out of the planet, along the top, and down beside the papers
       bed.left = homeX; bed.words = homeX + words; const room = Math.min(W - bed.words, 300 + 190 * k + 50 * soft(2.05, 2.35, q));      // beside the 16:9 page there is more room: it spreads into the sky
       bed.x = bed.words + room * (slim ? 0.42 : 0.55); bed.w = clamp(room * 1.15, 140, 560);
-      sweep(bed, d, Math.min(W - 24, bed.x + room * 0.34), y0);
+      sweep(bed, d, y0);
     } else { bed.words = 0; bed.x = W * 0.88; bed.w = W * 0.86; bed.r = 0; }
     Read.gaps = [...main.querySelectorAll('h2')].map((el) => { let q = el; while (q && !q.previousElementSibling && q !== main) q = q.parentNode; q = q && q !== main && q.previousElementSibling; return q ? [q.getBoundingClientRect().bottom + y0, el.getBoundingClientRect().top + y0] : null; }).filter(Boolean);
     const foot = [...main.querySelectorAll('p, a')].reduce((m, el) => Math.max(m, el.getBoundingClientRect().bottom), 0);
@@ -176,35 +176,44 @@
     return [...main.querySelectorAll('.lead, h2, .paper, .early')].map((el) => ({ el, b: el.getBoundingClientRect() })).filter((q) => q.b.bottom > top && q.b.top < H);
   }
   // where the stars come down: along the bed of the river, from the planet on
-  // the course of the river at the top of the page: one long sweep without a straight piece and without a corner. It leaves near the top of the planet, already leaning to the right,
-  // comes over above the first line, goes round it as wide as the window allows, a little out at the right, and swings back to where it runs beside the papers
+  // the course of the river at the top of the page. It is larger than the window: a thin stream leaves the planet near its top, leans over the beginning of the text, slips out over the
+  // upper edge, and comes back from above beside the text, near and wide, to run on beside the papers. So it is never seen as a whole, which would look like an arch around the writing.
   const NODES = 40;
-  function sweep(b, d, far, y0) {
+  function sweep(b, d, y0) {
     // where the writing is: its first line, and how far to the right it goes at all
     const range = document.createRange(); let first = null; b.edge = 0;
     for (const el of main.querySelectorAll('p, h2, h3')) { range.selectNodeContents(el); for (const q of range.getClientRects()) { if (q.width > 1) b.edge = Math.max(b.edge, q.right); first = first || q; } }
     b.lead = [0, 0]; for (const el of lead.el.querySelectorAll('p')) { range.selectNodeContents(el); for (const q of range.getClientRects()) b.lead = [Math.max(b.lead[0], q.right), Math.max(b.lead[1], q.bottom + y0)]; }
     b.top = first ? first.top + y0 : 110; b.y = clamp(b.top * 0.3, 24, 46);
-    const R = d.r / 1.36 * 1.03, sy = clamp((b.y + 84 - d.y) / R, -0.975, -0.2), sx = Math.sqrt(1 - sy * sy), k = 0.507;      // k: how far the stars in the well have turned when they reach the rim (drift.js, rise)
-    b.th = Math.atan2(sy, sx); b.from = d.x + R * sx; b.dip = d.y + R * sy - b.y; b.r = H * 0.82;
-    let ox = sx - k * sy, oy = sy + k * sx; const m = Math.hypot(ox, oy); ox /= m; oy /= m;
-    const mx = b.left + 0.24 * (far - b.left), a = far - mx, c = H * 0.4, y1 = b.y + b.dip, run = mx - b.from, g = Math.min(0.75 * b.dip / Math.max(0.2, -oy), 0.45 * run);
-    // as round as it can be while it still passes over the end of the first line
-    const at = first ? (first.right - mx) / a : 0, high = (b.top - 14 - b.y) / c; let p = 2.1;
-    if (at > 0 && at < 1) while (p < 3.6 && 1 - Math.pow(1 - Math.pow(at, p), 1 / p) > high) p += 0.05;
-    const way = [], n = 160;
-    for (let i = 0; i < n; i++) {
-      const u = i / n, v = 1 - u, e0 = v * v * v, e1 = 3 * v * v * u, e2 = 3 * v * u * u, e3 = u * u * u;
-      way.push([e0 * b.from + e1 * (b.from + ox * g) + e2 * (mx - 0.5 * run) + e3 * mx, e0 * y1 + e1 * (y1 + oy * g) + (e2 + e3) * b.y]);
-    }
-    for (let i = 0; i < n * 2; i++) { const f = i / n / 2 * Math.PI / 2; way.push([mx + a * Math.pow(Math.sin(f), 2 / p), b.y + c * (1 - Math.pow(Math.cos(f), 2 / p))]); }
-    for (let i = 0; i <= n; i++) way.push([far - (far - b.x) * soft(0, 1, i / n), b.y + c + (b.r - c) * i / n]);
-    const l = [0]; for (let i = 1; i < way.length; i++) l.push(l[i - 1] + Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1]));
-    b.long = l[l.length - 1]; b.curve = new Float32Array(NODES * 4); b.band = new Float32Array(NODES * 2); b.near = b.long;
-    for (let i = 0; i < way.length; i++) if (way[i][0] >= b.left + 54) { b.near = l[i]; break; }
-    // evenly spaced, from its lower end back to the planet: where it is, and which way it goes
+    const R = d.r / 1.36 * 1.03, L = b.left, T = b.top, D = Math.max(120, b.lead[0] - L), G = Math.max(b.x - b.lead[0], 1.1 * Math.min(b.w, 150));
+    b.th = -Math.PI / 2 + 0.227; b.from = d.x + R * Math.cos(b.th); const y1 = d.y + R * Math.sin(b.th); b.dip = y1 - b.y; b.r = H * 0.94 - b.y;
+    const thin = Math.min(1, (150 + 0.45 * (b.w - 150)) / b.w), glow = Math.pow(thin, -0.4);          // over the text a stream, only beside it as wide as there is room
+    const A = [L, Math.min(0.38 * T, y1 - 40)], O = [L + 0.48 * D, 0], I = [b.x - 0.78 * G, 0], q = clamp((L - b.from) / (y1 - A[1]), 1.5, 2.4);
+    // the places it goes through, how wide it is there and how bright
+    const by = [
+      [b.from, y1, 0.3 * thin, 0], [b.from + 0.42 * (L - b.from), y1 - (1 - Math.pow(0.58, q)) * (y1 - A[1]), 0.55 * thin, 0.7 * glow], [A[0], A[1], 0.8 * thin, glow],
+      [O[0], O[1], 1.15 * thin, 1.05], [(O[0] + I[0]) / 2, -0.06 * H, 1.4, 0.8], [I[0], I[1], 1.6, 0.9],
+      [b.x - 0.3 * G, 0.2 * H, 1.6, 1.15], [b.x + 0.12 * b.w, 0.5 * H, 1.4, 1.25], [b.x, 0.94 * H, 1, 1]];
+    const u = [0]; for (let i = 1; i < by.length; i++) u.push(u[i - 1] + Math.hypot(by[i][0] - by[i - 1][0], by[i][1] - by[i - 1][1]));
+    const all = u[u.length - 1], way = smooth(by, u, 90), l = [0]; for (let i = 1; i < way.length; i++) l.push(l[i - 1] + Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1]));
+    b.long = l[l.length - 1]; b.near = 0.17 * b.long; b.curve = new Float32Array(NODES * 4); b.band = new Float32Array(NODES * 2);
+    // evenly spaced, from its lower end back to the planet: where it is, which way it goes, how wide and how bright it is
     const get = (s) => { let j = 1; while (j < l.length - 1 && l[j] < s) j++; const f = clamp((s - l[j - 1]) / Math.max(0.001, l[j] - l[j - 1]), 0, 1); return [way[j - 1][0] + (way[j][0] - way[j - 1][0]) * f, way[j - 1][1] + (way[j][1] - way[j - 1][1]) * f]; };
-    for (let i = 0; i < NODES; i++) { const e = b.long * (1 - i / (NODES - 1)), q = get(e), o = get(Math.max(0, e - 12)), t = get(Math.min(b.long, e + 12)), h = Math.hypot(t[0] - o[0], t[1] - o[1]) || 1; b.curve.set([q[0], q[1], (t[0] - o[0]) / h, (t[1] - o[1]) / h], i * 4); const u = e / b.long; b.band.set([0.3 + 0.35 * soft(0, 0.5, u) + 0.35 * soft(0.5, 1, u), soft(0.05, 0.95, e / b.near)], i * 2); }
+    const mid = (k, s) => { let j = 1; while (j < u.length - 1 && u[j] < s) j++; return by[j - 1][k] + (by[j][k] - by[j - 1][k]) * soft(0, 1, (s - u[j - 1]) / (u[j] - u[j - 1])); };
+    for (let i = 0; i < NODES; i++) {
+      const v = 1 - i / (NODES - 1), e = b.long * v, c = get(e), o = get(Math.max(0, e - 14)), t = get(Math.min(b.long, e + 14)), h = Math.hypot(t[0] - o[0], t[1] - o[1]) || 1;
+      b.curve.set([c[0], c[1], (t[0] - o[0]) / h, (t[1] - o[1]) / h], i * 4); b.band.set([mid(2, all * v), mid(3, all * v)], i * 2);
+    }
+  }
+  // the line that changes its bend as little as possible while it passes near the given places (u: how far along they are); it ends straight down
+  function smooth(by, u, n) {
+    const M = Array.from({ length: n }, () => new Float64Array(n)), x = new Float64Array(n), y = new Float64Array(n), c = [-1, 3, -3, 1], z = by.length - 1, step = u[z] / (n - 1);
+    for (let i = 0; i + 3 < n; i++) for (let p = 0; p < 4; p++) for (let q = 0; q < 4; q++) M[i + p][i + q] += c[p] * c[q];
+    const pin = (j, a, b, w) => { M[j][j] += w; x[j] += w * a; y[j] += w * b; };
+    by.forEach((p, i) => pin(Math.round(u[i] / step), p[0], p[1], i === 0 || i === z ? 10 : 0.01)); pin(n - 2, by[z][0], by[z][1] - step, 1);
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < Math.min(n, i + 4); j++) { const f = M[j][i] / M[i][i]; if (!f) continue; for (let q = i; q < Math.min(n, i + 4); q++) M[j][q] -= f * M[i][q]; x[j] -= f * x[i]; y[j] -= f * y[i]; }
+    const out = Array(n); for (let i = n - 1; i >= 0; i--) { let p = x[i], q = y[i]; for (let j = i + 1; j < Math.min(n, i + 4); j++) { p -= M[i][j] * out[j][0]; q -= M[i][j] * out[j][1]; } out[i] = [p / M[i][i], q / M[i][i]]; }
+    return out;
   }
   // a point of the river on the screen, s along it from the planet: x, y, how wide it is there
   function stream(s) {

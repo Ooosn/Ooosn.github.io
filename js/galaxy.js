@@ -163,7 +163,7 @@ uniform vec4 uClip;
 uniform vec4 uSun;
 uniform vec4 uPour;
 uniform vec2 uMouth;
-uniform vec4 uRow[6];
+uniform vec4 uRow[16];                               // points of the way out: where, how wide it is there, which way it goes
 uniform vec4 uLens;
 uniform vec3 uEye;                                  // the eye of the river: half its width in parts of the window's, 1 while the pointer is on it, how far its ring has turned
 varying mediump vec4 vCol;
@@ -296,15 +296,19 @@ void main() {
       if (u >= 1.0) alpha *= uPour.w > 0.5 ? 0.0 : smoothstep(1.0, 1.35, u);
       else if (u > 0.0) {
         // out through the mouth, and then along the bed, each to its own place in it, so that nothing flies across the words
-        float w = h3 * 5.0 * smoothstep(0.24, 1.0, u), f = floor(w), hump = u * (1.0 - u) * 4.0, off = fract(h2 * 2.999) - 0.5;
-        vec4 a = uRow[int(f)], b = uRow[int(min(f + 1.0, 5.0))];
-        vec2 spread = vec2(off + off * off * off * 2.0, fract(h * 173.3) - 0.5), to = mix(a.xy + a.zw * 0.5, b.xy + b.zw * 0.5, fract(w)) + spread * mix(a.zw, b.zw, fract(w)) * mix(0.5, 1.0, u);
-        vec2 ax = normalize(uMouth - uCentre + vec2(0.001)), side = vec2(-ax.y, ax.x), c = uMouth + side * (off * 0.5 + off * off * off * 1.2) * uView.x + ax * (h3 - 0.5) * uView.x * 0.3;
-        px = mix(mix(px, c, smoothstep(0.0, 0.42, u)), to, smoothstep(0.16, 0.52, u)) + side * sin(u * 6.5 + h2 * 6.0) * hump * (1.0 - u) * uView.x * 0.08;
+        float w = h3 * 15.0 * smoothstep(0.24, 1.0, u), f = min(floor(w), 14.0), q1 = w - f, q2 = q1 * q1, q3 = q2 * q1, hump = u * (1.0 - u) * 4.0, off = fract(h2 * 2.999) - 0.5;
+        vec4 a = uRow[int(f)], b = uRow[int(f) + 1];
+        float leg = distance(a.xy, b.xy);
+        vec2 ta = vec2(cos(a.w), sin(a.w)), tb = vec2(cos(b.w), sin(b.w)), on = normalize(mix(ta, tb, q1) + 0.0001);
+        vec2 to = (2.0 * q3 - 3.0 * q2 + 1.0) * a.xy + (q3 - 2.0 * q2 + q1) * leg * ta + (3.0 * q2 - 2.0 * q3) * b.xy + (q3 - q2) * leg * tb;
+        to += vec2(on.y, -on.x) * (off * 0.32 + off * off * off * 3.2) * mix(a.z, b.z, q1) * mix(0.6, 1.0, u) + on * (fract(h * 173.3) - 0.5) * leg * 0.5;
+        vec2 ax = normalize(uMouth - uCentre + vec2(0.001)), side = vec2(-ax.y, ax.x), c = uMouth + side * (off * 0.24 + off * off * off * 1.1) * uView.x + ax * (h3 - 0.5) * uView.x * 0.3;
+        float go = smoothstep(0.16, 0.56, u);
+        px = mix(mix(px, c, smoothstep(0.0, 0.42, u)), to, go) - vec2(0.0, 1.0) * go * (1.0 - go) * 0.7 * max(0.0, c.y - to.y) + side * sin(u * 6.5 + h2 * 6.0) * hump * (1.0 - u) * uView.x * 0.08;
         inside = max(inside, smoothstep(0.0, 0.12, u));
         alpha = min(1.0, alpha * (1.0 + 2.0 * hump) + 0.1 * hump) * (1.0 - smoothstep(0.66, 1.0, u));
         vec3 ice = mix(vec3(0.5, 0.66, 1.0), vec3(0.84, 0.9, 1.0), h3); ice = mix(ice, vec3(1.0, 0.78, 0.52), step(0.88, fract(h * 531.7)) * 0.6);
-        col = mix(col, tone(ice, 0.2 + 0.16 * w), smoothstep(0.0, 0.62, u));      // on the way it takes the colours of the river, little by little
+        col = mix(col, tone(ice, 0.2 + 0.053 * w), smoothstep(0.0, 0.62, u));      // on the way it takes the colours of the river, little by little
         size *= 1.0 + (0.7 + 1.1 * step(0.9, h3)) * hump;
       }
     }
@@ -354,7 +358,7 @@ void main() {
     let gl = null, U = null, maxPt = 64, ctx = null, mode = 'none', dpr = 1, W = 1, H = 1, stars = 1;
     const ATTR = [['aA', 0, -1], ['aB', 4, -1], ['aCol', 8, -1]];     // name, offset, location
     let locP = -1, prog = null, progQ = null, bufP = null, bufQ = null, soft = null, softAge = 99, softKey = '';
-    const wakeArr = new Float32Array(18), ripArr = new Float32Array(16), rowArr = new Float32Array(24);
+    const wakeArr = new Float32Array(18), ripArr = new Float32Array(16), rowArr = new Float32Array(64);
     try { gl = canvas.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false, powerPreference: 'low-power' }); } catch (e) { gl = null; }
     // everything the graphics card has to be given; again if it forgets (a phone does that to a page left in the background)
     function setup() {
@@ -447,7 +451,7 @@ void main() {
       if (v.lens.k > 0) gl.uniform3f(U.uEye, v.lens.narrow ? 0.205 : 0.145, v.lens.hot, v.lens.turn);
       if (v.pour > 0) {
         gl.uniform2f(U.uMouth, v.mouth[0] * d, v.mouth[1] * d);
-        for (let i = 0; i < 6; i++) { const r = v.rows[i]; rowArr[i * 4] = r.x * d; rowArr[i * 4 + 1] = r.y * d; rowArr[i * 4 + 2] = r.w * d; rowArr[i * 4 + 3] = r.h * d; }
+        for (let i = 0; i < 16; i++) { const r = v.rows[i], a = v.rows[Math.max(0, i - 1)], b = v.rows[Math.min(15, i + 1)]; rowArr[i * 4] = r[0] * d; rowArr[i * 4 + 1] = r[1] * d; rowArr[i * 4 + 2] = r[2] * d; rowArr[i * 4 + 3] = Math.atan2(b[1] - a[1], b[0] - a[0]); }
         gl.uniform4fv(U.uRow, rowArr);
       }
     }

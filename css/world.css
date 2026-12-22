@@ -22,6 +22,7 @@
 /* on a phone the world lies over the text and is cut off where the text begins: in the end it is a strip along the top */
 @media (max-width: 720px) {
   #stage, #galaxy { height: 100lvh; clip-path: inset(0 0 var(--cut, 0px) 0); }
+  .is-cut #stage, .is-cut #galaxy { -webkit-mask-image: linear-gradient(to top, transparent var(--cut), #000 calc(var(--cut) + 140px)); mask-image: linear-gradient(to top, transparent var(--cut), #000 calc(var(--cut) + 140px)); }      /* while it moves its edge is soft */
   #galaxy { z-index: 4; }
   #stage { z-index: 4; }
   #veil { z-index: 4; bottom: auto; left: 128px; height: var(--dock-h); background: linear-gradient(90deg, rgba(5, 6, 8, 0), var(--bg) 26px); }

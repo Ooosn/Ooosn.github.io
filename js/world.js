@@ -315,11 +315,11 @@
     S = P * zoom * lerp(0.8, 1, growth) * (1 - 0.045 * Read.gather);   // the planet itself grows with every law it gains, and holds its breath before the stars pour out
     U = S * UK; PZ = Math.sqrt(S / 220);
     Read.planet.x = cx; Read.planet.y = cy; Read.planet.r = S;
-    rx = lerp(trx, p * 1.36, e) * zoom; ry = lerp(tr2, p * 1.2, e) * zoom;
+    rx = lerp(trx, p * 1.36, e) * zoom * (1 - 0.08 * Read.gather); ry = lerp(tr2, p * 1.2, e) * zoom * (1 - 0.08 * Read.gather);      // whatever is around it is drawn in with the stars
     if (portrait) { sunRx = Math.min(W * 0.5 - 16, S * 2.0); sunRy = Math.min(S * 2.0, ty - headerBottom - 8, HV - 76 - ty); }
     else { sunRx = Math.min(tx - 34, S * 3.0, H * (8 / 9 + smooth(2.35, 2.05, W / H)) - 34);      // on a very wide window it stays inside the 16:9 in the middle
       sunRy = Math.min(S * 1.5, ty - headerBottom * 0.5, H - ty - 60); }
-    sunRx = lerp(sunRx, d.r, e); sunRy = lerp(sunRy, d.r * 0.98, e);
+    sunRx = lerp(sunRx, d.r, e) * (1 - 0.08 * Read.gather); sunRy = lerp(sunRy, d.r * 0.98, e) * (1 - 0.08 * Read.gather);
   }
 
   function placeSlots() {
@@ -1636,11 +1636,11 @@
 
   let skyFall = 0;
   function drawSky() {
-    // on the first screen the sky is drawn into the well, slowly and turning; beside the text it only drifts. drift.js adds the many small stars
-    const r2 = S * S, x0 = lens.home ? lens.home[0] : cx, y0 = lens.home ? lens.home[1] : cy, ax = Math.max(W, H * 0.7) * 0.72, ay = H * 0.72;
+    // on the first screen the sky is drawn into the well, slowly and turning; at the click it closes in, and flies out again while the river pours; beside the text it only drifts. drift.js adds the many small stars
+    const r2 = S * S, x0 = bx, y0 = by, near = 0.45 * Read.gather, ax = Math.max(W, H * 0.7) * 0.72, ay = H * 0.72;
     ctx.fillStyle = 'rgb(235,233,228)';
     for (const s of stars) {
-      const q = s.x + skyFall * (0.7 + 0.6 * s.y), u = q - Math.floor(q), r = 1 - u, th = s.y * TAU * 7 + 1.3 * Math.log(1.02 / (r + 0.02)), x = x0 + Math.cos(th) * ax * r, y = y0 + Math.sin(th) * ay * r;
+      const q = s.x + (skyFall - 0.3 * Read.open) * (0.7 + 0.6 * s.y), u = q - Math.floor(q), r = (1 - u) * (1 - near * (0.7 + 0.5 * s.y)), th = s.y * TAU * 7 + 1.3 * Math.log(1.02 / (r + 0.02)), x = x0 + Math.cos(th) * ax * r, y = y0 + Math.sin(th) * ay * r;
       if (x < 0 || y < 0 || x > W || y > H || (x - cx) * (x - cx) + (y - cy) * (y - cy) < r2) continue;      // the planet is in front of them
       const tw = (reduce ? 1 : 0.62 + 0.38 * Math.sin(clock * s.f + s.ph)) * Math.min(1, u * 12);
       ctx.globalAlpha = s.o * tw; ctx.fillRect(x, y, s.s, s.s);
@@ -1849,11 +1849,18 @@
     if (!reduce) lens.turn += dl * (0.09 + 0.16 * lens.hot);
     lens.hot += ((home && moreHot ? 1 : 0) - lens.hot) * (1 - Math.exp(-dl * 4.5));
     // the stars on their way to the text: out of the planet through one mouth, to where the river runs beside the text
-    const m = Read.pour > 0 && Read.pour < 1 ? Read.rows : null;
+    let m = Read.pour > 0 && Read.pour < 1 ? Read.rows : null;
     if (m) {
-      let mx = 0, my = 0; for (const r of m.slice(0, 3)) { mx += r.x + r.w / 2; my += r.y + r.h / 2; }
-      mx = mx / 3 - cx; my = my / 3 - cy; const l = Math.hypot(mx, my) || 1;
-      mouth[0] = cx + mx / l * S * 1.18; mouth[1] = cy + my / l * S * 1.18;
+      const th = m.bow ? Read.bed.th : lerp(-1.05, narrow ? 0.1 : -0.7, Read.open);
+      mouth[0] = cx + Math.cos(th) * S * 1.1; mouth[1] = cy + Math.sin(th) * S * 1.1;
+      if (m.bow) {                                                 // the planet is on its way itself: the river starts where it is now, and is soon in its own course
+        let s0 = 0; while (s0 < Read.bed.long * 0.6 && Read.stream(s0)[0] < mouth[0] + S * 0.04) s0 += 12;
+        const q = Read.stream(s0), ox = mouth[0] - q[0], oy = mouth[1] - q[1], n = 16, all = m.reach; m = [];
+        for (let i = 0; i < n; i++) { const l = (all - s0) * i / (n - 1), e = Math.exp(-l / (S * 0.8)), t = Read.stream(s0 + l); m.push([t[0] + ox * e, t[1] + oy * e, t[2]]); }
+      } else {                                                     // over in an arch, and down
+        const x = m[15][0], y = m[15][1], w = m[15][2], a = Math.max(40, Math.abs(x - mouth[0]) * 0.55), up = a * 1.5, n = 16; m = m.slice();
+        for (let i = 0; i < n; i++) { const f = i / (n - 1), l = (y + up - mouth[1]) * f * (0.45 + 0.55 * f), e = Math.exp(-l / a); m[i] = [x + (mouth[0] - x) * e, mouth[1] + l - up * (1 - e), w * (1 - 0.6 * e)]; }
+      }
     }
     G.draw({ away: window.Drift && Drift.ok ? Read.open : 0, gather: Read.gather, pour: m ? Read.pour : 0, rows: m, mouth, lens, cx, cy, R: S * 0.92, clip0: S * 0.8, clip1: S * 0.97, roll: portrait ? -0.14 : -0.32, time: reduce ? 0 : clock, flow, grown: galGrown,
       wake, rip: rips, hot: galHotK > 0.01 ? galHot : null, hotK: galHotK, sel: galSelK > 0.01 ? galSel : null, selK: galSelK, sun: [lx, ly], light: aSun });

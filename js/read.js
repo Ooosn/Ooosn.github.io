@@ -7,11 +7,11 @@
    Read.open          0 on the first screen, 1 once the planet sits in its corner
    Read.gather        0..1, how far the stars are drawn together before they pour
    Read.pour          0..1, the stars on their way from the planet to the text; 0 and 1 are both at rest
-   Read.bed           the bed of the unrolled river: on the page it leaves the planet at x = from, runs along the top at y, turns with radius r
-                      (0: no room for that) and goes down at x, w wide; words = right edge of the text
+   Read.bed           the bed of the unrolled river: on the page it leaves the planet at x = from and goes over the text in one sweep (curve: its points, long: its length, y: its
+                      highest, r: how far down it reaches; 0: no room for that), then down at x, w wide; words = right edge of the text
    Read.gaps          where nothing is written, between the chapters and after the end: [from, to] on the page
    Read.figs          the pictures: { el, id, c, x, y, w, h } on the page, c = colour of the paper
-   Read.rows          six places on the screen { x, y, w, h } where they come down
+   Read.rows          the way they take on the screen: points [x, y, width], or, at the top of the page, .bow: they follow Read.stream
    Read.speed         how fast the page is being scrolled, in pixels a second, down is positive
    Read.item          id of the paper being read ('me', 'origin' or null as well)
    Read.back          0 beside the papers, then up to 1 along what came before, where the world goes back to its beginning
@@ -72,7 +72,7 @@
   let place = 'home';                                              // 'home' | 'in' | 'text' | 'out'
   const Read = {
     open: 0, gather: 0, pour: 0, rows: [], speed: 0, size: 1, held: false, item: null, back: 0, dock: { x: 0, y: 0, r: 100, left: 0, w: 300, h: 0, name: 0 }, planet: { x: 0, y: 0, r: 0 }, frame: { x: 0, y: 0, w: 0, h: 0, v: 0, c: [1, 1, 1], on: null }, playing: null,
-    onChange(fn) { listeners.push(fn); }, goTo, enter, leave, measure, figs, gaps: [], bed: { x: 0, w: 1, r: 0, y: 0, from: 0, dip: 0, left: 0, words: 0 }, get place() { return place; }, get row() { return onRow && onRow.el; },
+    onChange(fn) { listeners.push(fn); }, stream, goTo, enter, leave, measure, figs, gaps: [], bed: { x: 0, w: 1, r: 0, y: 0, from: 0, dip: 0, left: 0, words: 0 }, get place() { return place; }, get row() { return onRow && onRow.el; },
   };
   const tell = () => { for (const fn of listeners) fn(); };
 
@@ -106,8 +106,8 @@
     const bed = Read.bed;
     if (!phone()) {                                        // out of the planet, along the top, and down beside the papers
       bed.left = homeX; bed.words = homeX + words; const room = Math.min(W - bed.words, 300 + 190 * k + 50 * soft(2.05, 2.35, q));      // beside the 16:9 page there is more room: it spreads into the sky
-     
-      bed.x = bed.words + room * (slim ? 0.42 : 0.55); bed.w = clamp(room, 130, 560); bed.y = 46; bed.r = clamp(room * 0.75, 90, 190); bed.from = d.x + d.r * 0.78; bed.dip = Math.max(0, d.y - d.r * 0.8 - bed.y);
+      bed.x = bed.words + room * (slim ? 0.42 : 0.55); bed.w = clamp(room * 1.15, 140, 560);
+      sweep(bed, d, Math.min(W - 24, bed.x + room * 0.34), y0);
     } else { bed.words = 0; bed.x = W * 0.88; bed.w = W * 0.86; bed.r = 0; }
     Read.gaps = [...main.querySelectorAll('h2')].map((el) => { let q = el; while (q && !q.previousElementSibling && q !== main) q = q.parentNode; q = q && q !== main && q.previousElementSibling; return q ? [q.getBoundingClientRect().bottom + y0, el.getBoundingClientRect().top + y0] : null; }).filter(Boolean);
     const foot = [...main.querySelectorAll('p, a')].reduce((m, el) => Math.max(m, el.getBoundingClientRect().bottom), 0);
@@ -169,22 +169,55 @@
   const TIN = 2.05, TOUT = 1.5;
   let clock = 0, beat = 0, wish = null;
   // on a phone the world lies over the text; the curtain is what is cut off it, from the bottom up
-  function curtain(k) { root.style.setProperty('--cut', phone() ? Math.round((stage.clientHeight - Read.dock.h) * k) + 'px' : '0px'); }
+  function curtain(k) { root.classList.toggle('is-cut', phone() && k > 0 && k < 1); root.style.setProperty('--cut', phone() ? Math.round((stage.clientHeight - Read.dock.h) * k) + 'px' : '0px'); }
   // the pieces of text on the screen now, from the top down
   function inView() {
     const top = phone() ? Read.dock.h : 0;
     return [...main.querySelectorAll('.lead, h2, .paper, .early')].map((el) => ({ el, b: el.getBoundingClientRect() })).filter((q) => q.b.bottom > top && q.b.top < H);
   }
   // where the stars come down: along the bed of the river, from the planet on
-  function aim() {
-    const b = Read.bed, top = phone() ? Read.dock.h : 0, y = b.y - window.scrollY, out = [], hw = b.w * 0.22;
-    let from = top;
-    if (b.r && y > -30) {
-      const x0 = Read.dock.left + Read.dock.w, half = Math.max(40, (b.x - b.r - x0) / 2);
-      out.push({ x: x0, y: y - 12, w: half, h: 24 }, { x: x0 + half, y: y - 18, w: half, h: 36 }, { x: b.x - b.r * 0.6, y, w: b.r * 0.6 + hw * 0.3, h: b.r * 0.8 });
-      from = y + b.r;
+  // the course of the river at the top of the page: one long sweep without a straight piece and without a corner. It leaves near the top of the planet, already leaning to the right,
+  // comes over above the first line, goes round it as wide as the window allows, a little out at the right, and swings back to where it runs beside the papers
+  const NODES = 40;
+  function sweep(b, d, far, y0) {
+    // where the writing is: its first line, and how far to the right it goes at all
+    const range = document.createRange(); let first = null; b.edge = 0;
+    for (const el of main.querySelectorAll('p, h2, h3')) { range.selectNodeContents(el); for (const q of range.getClientRects()) { if (q.width > 1) b.edge = Math.max(b.edge, q.right); first = first || q; } }
+    b.lead = [0, 0]; for (const el of lead.el.querySelectorAll('p')) { range.selectNodeContents(el); for (const q of range.getClientRects()) b.lead = [Math.max(b.lead[0], q.right), Math.max(b.lead[1], q.bottom + y0)]; }
+    b.top = first ? first.top + y0 : 110; b.y = clamp(b.top * 0.3, 24, 46);
+    const R = d.r / 1.36 * 1.03, sy = clamp((b.y + 84 - d.y) / R, -0.975, -0.2), sx = Math.sqrt(1 - sy * sy), k = 0.507;      // k: how far the stars in the well have turned when they reach the rim (drift.js, rise)
+    b.th = Math.atan2(sy, sx); b.from = d.x + R * sx; b.dip = d.y + R * sy - b.y; b.r = H * 0.82;
+    let ox = sx - k * sy, oy = sy + k * sx; const m = Math.hypot(ox, oy); ox /= m; oy /= m;
+    const mx = b.left + 0.24 * (far - b.left), a = far - mx, c = H * 0.4, y1 = b.y + b.dip, run = mx - b.from, g = Math.min(0.75 * b.dip / Math.max(0.2, -oy), 0.45 * run);
+    // as round as it can be while it still passes over the end of the first line
+    const at = first ? (first.right - mx) / a : 0, high = (b.top - 14 - b.y) / c; let p = 2.1;
+    if (at > 0 && at < 1) while (p < 3.6 && 1 - Math.pow(1 - Math.pow(at, p), 1 / p) > high) p += 0.05;
+    const way = [], n = 160;
+    for (let i = 0; i < n; i++) {
+      const u = i / n, v = 1 - u, e0 = v * v * v, e1 = 3 * v * v * u, e2 = 3 * v * u * u, e3 = u * u * u;
+      way.push([e0 * b.from + e1 * (b.from + ox * g) + e2 * (mx - 0.5 * run) + e3 * mx, e0 * y1 + e1 * (y1 + oy * g) + (e2 + e3) * b.y]);
     }
-    for (let i = 0, n = 6 - out.length, h = (H - from) / n; i < n; i++) out.push({ x: b.x - hw / 2, y: from + i * h, w: hw, h });
+    for (let i = 0; i < n * 2; i++) { const f = i / n / 2 * Math.PI / 2; way.push([mx + a * Math.pow(Math.sin(f), 2 / p), b.y + c * (1 - Math.pow(Math.cos(f), 2 / p))]); }
+    for (let i = 0; i <= n; i++) way.push([far - (far - b.x) * soft(0, 1, i / n), b.y + c + (b.r - c) * i / n]);
+    const l = [0]; for (let i = 1; i < way.length; i++) l.push(l[i - 1] + Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1]));
+    b.long = l[l.length - 1]; b.curve = new Float32Array(NODES * 4); b.near = b.long;
+    for (let i = 0; i < way.length; i++) if (way[i][0] >= b.left + 54) { b.near = l[i]; break; }
+    // evenly spaced, from its lower end back to the planet: where it is, and which way it goes
+    const get = (s) => { let j = 1; while (j < l.length - 1 && l[j] < s) j++; const f = clamp((s - l[j - 1]) / Math.max(0.001, l[j] - l[j - 1]), 0, 1); return [way[j - 1][0] + (way[j][0] - way[j - 1][0]) * f, way[j - 1][1] + (way[j][1] - way[j - 1][1]) * f]; };
+    for (let i = 0; i < NODES; i++) { const e = b.long * (1 - i / (NODES - 1)), q = get(e), o = get(Math.max(0, e - 12)), t = get(Math.min(b.long, e + 12)), h = Math.hypot(t[0] - o[0], t[1] - o[1]) || 1; b.curve.set([q[0], q[1], (t[0] - o[0]) / h, (t[1] - o[1]) / h], i * 4); }
+  }
+  // a point of the river on the screen, s along it from the planet: x, y, how wide it is there
+  function stream(s) {
+    const b = Read.bed, c = b.curve, y0 = window.scrollY, u = s / b.long;
+    if (u >= 1) { const y = b.y + b.r - y0 + s - b.long; return [window.Drift && Drift.ok ? Drift.bed(y) : b.x, y, b.w]; }
+    const q = (1 - u) * (NODES - 1), i = Math.min(NODES - 2, Math.floor(q)), f = q - i, o = i * 4;
+    return [c[o] + (c[o + 4] - c[o]) * f, c[o + 1] + (c[o + 5] - c[o + 1]) * f - y0, b.w * (0.3 + 0.35 * soft(0, 0.5, u) + 0.35 * soft(0.5, 1, u))];
+  }
+  function aim() {
+    const b = Read.bed, n = 16, top = phone() ? Read.dock.h : -30, hw = phone() ? b.w * 0.22 : b.w, out = [];
+    out.bow = b.r && window.scrollY < 40;                          // the whole way from the planet on can be seen; else only the part beside the papers
+    if (out.bow) out.reach = b.long + Math.max(0, H + 40 - (b.y + b.r - window.scrollY));
+    else for (let i = 0; i < n; i++) { const y = top + (H + 40 - top) * i / (n - 1); out.push([b.r && window.Drift && Drift.ok ? Drift.bed(y) : b.x, y, hw]); }
     Read.rows = out;
   }
   function settle(to) {
@@ -238,7 +271,7 @@
       if (phone()) curtain(ease((t - 0.7) / 0.95));
       if (t >= TIN) { for (const el of main.querySelectorAll('.rise')) el.classList.remove('rise'); settle('text'); return; }
     } else {
-      Read.pour = 1 - clamp(t / 1.25, 0, 1);
+      Read.pour = 0.78 * (1 - clamp(t / 1.25, 0, 1));                          // the first stars are back in the river's bed before the river itself has faded
       Read.open = 1 - ease((t - 0.14) / 1.15);
       Read.gather = 0.7 * soft(0.75, 1.1, t) * (1 - soft(1.1, TOUT, t));
       if (t > 0.1) root.classList.remove('is-text');

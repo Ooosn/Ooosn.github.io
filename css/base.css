@@ -51,7 +51,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .is-docked #found { visibility: hidden; }
 
 .is-docked .who { left: 0; top: var(--dock-y); width: var(--dock-w); text-align: center; }
-.is-docked .ways { left: 0; right: auto; top: calc(var(--dock-y) + 70px); width: var(--dock-w); justify-content: center; }
+.is-docked .ways { left: 0; right: auto; top: calc(var(--dock-y) + 92px); width: var(--dock-w); justify-content: center; }
+/* a narrow column breaks the name of the school in two */
+@media (min-width: 721px) and (max-width: 1010px) { .is-docked .ways { top: calc(var(--dock-y) + 114px); } }
 
 /* the way in: the river parts around its eye in the middle of the planet (uLens in galaxy.js), and the eye has a name, written like the names of the moons.
    --disc is the width of the planet's window. */
@@ -148,6 +150,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .is-docked .who, .is-docked .ways { left: 156px; right: 12px; width: auto; text-align: left; }
   .is-docked .who { top: 18px; }
   .is-docked .who p { line-height: 1.35; }
+  .is-docked .school { display: none; }
   .is-docked .ways { top: 98px; justify-content: flex-start; }
   #read { width: auto; margin: 0 var(--pad); padding: calc(var(--dock-h) + 30px) 0 50vh; }
   #read section { margin-top: 64px; }
@@ -162,5 +165,5 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* a tablet held upright: nothing of the world flies through the name there either */
 @media (min-width: 721px) and (max-aspect-ratio: 1) {
-  .is-home .who::before { content: ""; position: fixed; z-index: -1; inset: 0 0 auto; height: 84px; background: linear-gradient(var(--bg) 70%, rgba(5, 6, 8, 0)); pointer-events: none; }
+  .is-home .who::before { content: ""; position: fixed; z-index: -1; inset: 0 0 auto; height: 112px; background: linear-gradient(var(--bg) 70%, rgba(5, 6, 8, 0)); pointer-events: none; }
 }

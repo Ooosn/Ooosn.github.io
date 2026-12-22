@@ -9,7 +9,7 @@ window.COSMOS = {
     id: 'me',
     kind: 'me',
     name: 'Yiyan Wang',
-    role: 'PhD student, The University of Tokyo',
+    role: 'PhD student, The University of Tokyo', school: 'Graduate School of Information Science and Technology',
     line: 'I work on 3D vision and graphics, mostly on representations that make what we see controllable and immersive.',
     creed: 'Each Gaussian is simple, and together they can become almost anything.',
     links: [
@@ -75,7 +75,7 @@ window.COSMOS = {
       authors: ['Yiyan Wang', 'et al.'], project: '',
       title: 'Self-Evolving Gaussian Skeletal Fields for Motion-Driven Rigging',
       line: 'A standard, editable skeletal rig recovered from nothing but a moving mesh.',
-      media: { still: 'assets/media/evorig-gauss.jpg', film: 'assets/media/evorig-gauss.mp4' },
+      media: { still: 'assets/media/evorig-three.jpg', film: 'assets/media/evorig-three.mp4', light: true },
     },
     {
       id: 'anigroom', kind: 'work', area: 'generation', name: 'AniGroom', tag: 'Fur', born: 2026.88, color: '#ff9f6b',

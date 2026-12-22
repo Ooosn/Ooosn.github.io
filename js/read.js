@@ -200,18 +200,18 @@
     for (let i = 0; i < n * 2; i++) { const f = i / n / 2 * Math.PI / 2; way.push([mx + a * Math.pow(Math.sin(f), 2 / p), b.y + c * (1 - Math.pow(Math.cos(f), 2 / p))]); }
     for (let i = 0; i <= n; i++) way.push([far - (far - b.x) * soft(0, 1, i / n), b.y + c + (b.r - c) * i / n]);
     const l = [0]; for (let i = 1; i < way.length; i++) l.push(l[i - 1] + Math.hypot(way[i][0] - way[i - 1][0], way[i][1] - way[i - 1][1]));
-    b.long = l[l.length - 1]; b.curve = new Float32Array(NODES * 4); b.near = b.long;
+    b.long = l[l.length - 1]; b.curve = new Float32Array(NODES * 4); b.band = new Float32Array(NODES * 2); b.near = b.long;
     for (let i = 0; i < way.length; i++) if (way[i][0] >= b.left + 54) { b.near = l[i]; break; }
     // evenly spaced, from its lower end back to the planet: where it is, and which way it goes
     const get = (s) => { let j = 1; while (j < l.length - 1 && l[j] < s) j++; const f = clamp((s - l[j - 1]) / Math.max(0.001, l[j] - l[j - 1]), 0, 1); return [way[j - 1][0] + (way[j][0] - way[j - 1][0]) * f, way[j - 1][1] + (way[j][1] - way[j - 1][1]) * f]; };
-    for (let i = 0; i < NODES; i++) { const e = b.long * (1 - i / (NODES - 1)), q = get(e), o = get(Math.max(0, e - 12)), t = get(Math.min(b.long, e + 12)), h = Math.hypot(t[0] - o[0], t[1] - o[1]) || 1; b.curve.set([q[0], q[1], (t[0] - o[0]) / h, (t[1] - o[1]) / h], i * 4); }
+    for (let i = 0; i < NODES; i++) { const e = b.long * (1 - i / (NODES - 1)), q = get(e), o = get(Math.max(0, e - 12)), t = get(Math.min(b.long, e + 12)), h = Math.hypot(t[0] - o[0], t[1] - o[1]) || 1; b.curve.set([q[0], q[1], (t[0] - o[0]) / h, (t[1] - o[1]) / h], i * 4); const u = e / b.long; b.band.set([0.3 + 0.35 * soft(0, 0.5, u) + 0.35 * soft(0.5, 1, u), soft(0.05, 0.95, e / b.near)], i * 2); }
   }
   // a point of the river on the screen, s along it from the planet: x, y, how wide it is there
   function stream(s) {
     const b = Read.bed, c = b.curve, y0 = window.scrollY, u = s / b.long;
     if (u >= 1) { const y = b.y + b.r - y0 + s - b.long; return [window.Drift && Drift.ok ? Drift.bed(y) : b.x, y, b.w]; }
     const q = (1 - u) * (NODES - 1), i = Math.min(NODES - 2, Math.floor(q)), f = q - i, o = i * 4;
-    return [c[o] + (c[o + 4] - c[o]) * f, c[o + 1] + (c[o + 5] - c[o + 1]) * f - y0, b.w * (0.3 + 0.35 * soft(0, 0.5, u) + 0.35 * soft(0.5, 1, u))];
+    return [c[o] + (c[o + 4] - c[o]) * f, c[o + 1] + (c[o + 5] - c[o + 1]) * f - y0, b.w * (b.band[i * 2] + (b.band[i * 2 + 2] - b.band[i * 2]) * f)];
   }
   function aim() {
     const b = Read.bed, n = 16, top = phone() ? Read.dock.h : -30, hw = phone() ? b.w * 0.22 : b.w, out = [];

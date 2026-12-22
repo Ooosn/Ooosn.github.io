@@ -16,7 +16,10 @@
    Read.item          id of the paper being read ('me', 'origin' or null as well)
    Read.back          0 beside the papers, then up to 1 along what came before, where the world goes back to its beginning
    Read.size          how much larger everything is written in a large window
-   Read.dock          the planet's corner: { x, y, r, w, h }, r = room for the ring, w and h = the corner itself
+   Read.dock          the planet's corner: { x, y, r, left, w, h, name }, r = room for the ring, left, w and h = the corner itself, name = height of what is written under it
+   Read.planet        where the planet is right now, on the way too (world.js writes it)
+   Read.frame         the one frame, which glides to the picture next to the reading line: { x, y, w, h } on the page, c = its colour
+   Read.playing       the id of the paper whose film runs; it is the one that is lit, here and in the world
    Read.held          set by the world while a finger holds the sun or a comet
    Read.goTo(id)      go there, from the first screen too
    Read.onChange(fn)  fn() after everything that changed any of these
@@ -35,13 +38,13 @@
   const by = (w) => (w.authors ? `<p class="by">${w.authors.map((a) => esc(a).replace(/ /g, '&nbsp;')).map((a, i) => (w.authors[i] === C.me.name ? `<b>${a}</b>` : a) + (i < (w.equal || 0) ? '<sup title="Equal contribution">*</sup>' : '')).join(', ').replace(', et&nbsp;al.', ' et&nbsp;al.')}</p>` : '');
   const project = (w) => `<p class="links">${w.project ? `<a href="${esc(w.project)}" target="_blank" rel="noopener">Project</a>` : '<span>Coming soon</span>'}</p>`;
 
-  const pane = '<i class="pane" aria-hidden="true"></i>';      // the outer glass of a picture
+  const pane = '<i class="pane" aria-hidden="true"></i>';      // the light around a picture whose film runs
   function paper(w) {
     const m = w.media, img = m ? `<img src="${esc(m.still)}" alt="${esc(w.line)}" loading="lazy" decoding="async">` : '';
     const fig = !m ? '' : m.film
       ? `<button class="fig${m.light ? ' fig--light' : ''}" type="button" data-film="${esc(m.film)}" aria-label="Play the film of ${esc(w.name)}">${pane}${img}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8L18.6 12z" fill="currentColor"/></svg></button>`
       : `<div class="fig${m.light ? ' fig--light' : ''}">${pane}${img}</div>`;
-    return `<article class="paper" data-id="${esc(w.id)}" style="--c:${esc(w.color)}">${fig}<div><p class="venue">${esc(w.venue)}</p><h3>${esc(w.name)}</h3><p class="title">${esc(w.title)}</p>${by(w)}${project(w)}</div></article>`;
+    return `<article class="paper" data-id="${esc(w.id)}" style="--c:${esc(w.color)}">${fig}<div><p class="venue"><span>${esc(w.venue)}</span>${w.scores ? ` <span class="scores">Scores ${esc(w.scores)}</span>` : ''}</p><h3>${esc(w.name)}</h3><p class="title">${esc(w.title)}</p>${by(w)}${project(w)}</div></article>`;
   }
 
   function build() {
@@ -55,7 +58,7 @@
     const o = C.origin, id = `data-id="${esc(o.id)}"`;
     h += `<section class="before" style="--c:${esc(o.color)}"><h2>${esc(o.title)}</h2><div class="lead" ${id}><p>${esc(o.line)}</p></div>`
       + o.items.map((p) => `<div class="early" ${id}><h3>${esc(p.what)}</h3><div><p class="title">${esc(p.text)}</p>${links(p.links)}</div></div>`).join('') + '</section>';
-    main.innerHTML = h;
+    main.innerHTML = h + '<i class="frame" aria-hidden="true"></i>';
   }
   build();
 
@@ -65,10 +68,10 @@
   const lead = rows.find((r) => r.id === 'me'), last = rows[rows.length - 1], before = rows.find((r) => r.id === C.origin.id) || last;
   const phone = () => W <= 720;
   const figs = [...main.querySelectorAll('.fig')].map((el) => { const p = el.closest('.paper'), n = parseInt(p.style.getPropertyValue('--c').trim().slice(1), 16); return { el, pane: el.querySelector('.pane'), id: p.dataset.id, c: [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255], x: 0, y: 0, w: 1, h: 1, side: false, lit: false, leans: false }; });
-  let line = 0, H = 1, W = 1, start = 1, end = 0, onRow = null;
+  let line = 0, H = 1, W = 1, start = 1, homeX = 0, end = 0, onRow = null;
   let place = 'home';                                              // 'home' | 'in' | 'text' | 'out'
   const Read = {
-    open: 0, gather: 0, pour: 0, rows: [], speed: 0, size: 1, held: false, item: null, back: 0, dock: { x: 0, y: 0, r: 100, w: 300, h: 0 },
+    open: 0, gather: 0, pour: 0, rows: [], speed: 0, size: 1, held: false, item: null, back: 0, dock: { x: 0, y: 0, r: 100, left: 0, w: 300, h: 0, name: 0 }, planet: { x: 0, y: 0, r: 0 }, frame: { x: 0, y: 0, w: 0, h: 0, v: 0, c: [1, 1, 1], on: null }, playing: null,
     onChange(fn) { listeners.push(fn); }, goTo, enter, leave, measure, figs, gaps: [], bed: { x: 0, w: 1, r: 0, y: 0, from: 0, dip: 0, words: 0 }, get place() { return place; }, get row() { return onRow && onRow.el; },
   };
   const tell = () => { for (const fn of listeners) fn(); };
@@ -77,26 +80,29 @@
   function measure() {
     W = root.clientWidth; H = window.innerHeight;
     // a large window: everything is written a little larger, and the text begins a little to the left of the middle: the left part belongs to the planet
-    const d = Read.dock, k = phone() ? 0 : Math.min(clamp((W - 1440) / 960, 0, 2), clamp((H - 560) / 284, 0, 2)), size = 1 + 0.2 * k, air = 1 + 0.4 * k, wide = clamp((W - 1440) / 800, 0, 1);
+    // a very wide one is not filled from edge to edge: people look at its middle, and the sky has the sides
+    const d = Read.dock, V = phone() ? W : Math.min(W, Math.max(1440, H * 2.05)), left = Math.round((W - V) / 2);
+    const k = phone() ? 0 : Math.min(clamp((V - 1440) / 960, 0, 2), clamp((H - 560) / 284, 0, 2)), size = 1 + 0.2 * k, air = 1 + 0.4 * k, wide = clamp((V - 1440) / 800, 0, 1);
     const gap = Math.round(40 * air), under = 32 * air;             // the space between things grows faster than the writing
     if (phone()) {                                                 // a strip along the top, the planet at its left end
-      d.h = 148; d.w = W; d.x = 74; d.y = 76; d.r = 60;
+      d.h = 148; d.w = W; d.left = 0; d.x = 74; d.y = 76; d.r = 60;
     } else {                                                       // beside the text: the planet with the name under it, as large as there is room, but never larger than on the first screen
       const name = under + 125 * size;                              // the name, the school and the links
-      d.w = Math.round(Math.max(280, W * (0.36 + 0.085 * wide))); d.h = 0; d.x = d.w / 2;
+      d.w = Math.round(Math.max(280, V * (0.36 + 0.085 * wide))); d.h = 0; d.left = left; d.x = left + d.w / 2;
+      d.name = 125 * size;
       d.r = Math.min(d.w * 0.44, (H * 0.92 - name) / 1.94, 1.36 * Math.min(H * 0.35, W * 0.27)); d.y = Math.round((H - name) / 2);
     }
-    const words = Math.round(Math.min(706 + 250 * k, W * (phone() ? 1 : 0.92) - d.w - gap));    // the river has the rest
+    const words = Math.round(Math.min(706 + 250 * k, V * (phone() ? 1 : 0.92) - d.w - gap));    // the river has the rest
     Read.size = size; root.style.setProperty('--size', size.toFixed(3)); root.style.setProperty('--air', air.toFixed(3)); root.style.setProperty('--words', words + 'px'); root.style.setProperty('--pic', (40 + 5.5 * k).toFixed(2) + '%');
-    root.style.setProperty('--dock-w', d.w + 'px'); root.style.setProperty('--dock-h', d.h + 'px'); root.style.setProperty('--gap', gap + 'px');
+    root.style.setProperty('--dock-x', d.left + 'px'); root.style.setProperty('--dock-w', d.w + 'px'); root.style.setProperty('--dock-h', d.h + 'px'); root.style.setProperty('--gap', gap + 'px');
     root.style.setProperty('--dock-y', Math.round(d.y + d.r * 0.97 + under) + 'px');
     if (place === 'text') curtain(1);
     const y0 = window.scrollY;
-    start = main.getBoundingClientRect().top + y0;
+    start = main.getBoundingClientRect().top + y0; homeX = main.getBoundingClientRect().left;
     end = Math.max(0, root.scrollHeight - H);
     line = d.h + (H - d.h) * 0.45;
     for (const r of rows) { const b = r.el.getBoundingClientRect(); r.mid = b.top + y0 + b.height / 2; }
-    for (const f of figs) { f.el.style.transform = ''; const b = f.el.getBoundingClientRect(); f.x = b.left; f.y = b.top + y0; f.w = b.width; f.h = b.height; f.side = b.right < W * 0.8 && f.el.parentNode.offsetWidth > b.width + 40; }
+    for (const f of figs) { f.el.style.transform = ''; const b = f.el.getBoundingClientRect(); f.x = b.left; f.y = b.top + y0; f.w = b.width; f.h = b.height; f.side = b.right < left + V * 0.8 && f.el.parentNode.offsetWidth > b.width + 40; }
     const side = figs.find((f) => f.side), bed = Read.bed;
     if (side && !phone()) {                                        // out of the planet, along the top, and down beside the papers
       bed.words = side.x + words; const room = Math.min(W - bed.words, 300 + 190 * k);
@@ -105,6 +111,7 @@
     Read.gaps = [...main.querySelectorAll('h2')].map((el) => { let q = el; while (q && !q.previousElementSibling && q !== main) q = q.parentNode; q = q && q !== main && q.previousElementSibling; return q ? [q.getBoundingClientRect().bottom + y0, el.getBoundingClientRect().top + y0] : null; }).filter(Boolean);
     const foot = [...main.querySelectorAll('p, a')].reduce((m, el) => Math.max(m, el.getBoundingClientRect().bottom), 0);
     if (foot) Read.gaps.push([foot + y0, 1e6]);
+    if (figs.length) { frame.style.width = figs[0].w + 21 + 'px'; frame.style.height = figs[0].h + 21 + 'px'; if (place !== 'home') toFrame(true); }
     last.mid = Math.min(last.mid, end + line);                     // the end of the page is the end of the way back
     look();
   }
@@ -119,14 +126,31 @@
     // the row nearest to the reading line, and never none in between
     let best = null, bd = 1e9;
     for (const r of rows) { const d = Math.abs(r.mid - at); if (d < bd) { best = r; bd = d; } }
-    if (best !== onRow) {
-      if (onRow) onRow.el.classList.remove('is-on');
-      if (best) best.el.classList.add('is-on');
-      onRow = best; rested();
-    }
+    if (best !== onRow) { onRow = best; rested(); }
     Read.item = best && place !== 'in' ? best.id : null;            // the world waits until the planet has arrived
+    toFrame();
     Read.back = clamp((at - before.mid) / Math.max(1, last.mid - before.mid), 0, 1);
     tell();
+  }
+  // the frame is always there; it glides, quickly and without a jerk, to the picture next to the reading line
+  const frame = main.querySelector('.frame');
+  let sliding = 0;
+  function toFrame(put) {
+    const F = Read.frame, at = window.scrollY + line; let best = null, bd = 1e9;
+    for (const f of figs) { const d = Math.abs(f.y + f.h / 2 - at); if (d < bd) { best = f; bd = d; } }
+    if (!best || (best === F.on && !put)) return;
+    put = put || !F.on || calm; F.on = best;
+    if (put) { F.x = best.x; F.y = best.y; F.v = 0; F.c = best.c.slice(); setFrame(); } else if (!sliding) { sliding = performance.now(); requestAnimationFrame(slip); }
+  }
+  function setFrame() { const F = Read.frame, m = F.on; F.w = m.w; F.h = m.h; frame.style.transform = `translate(${(F.x - homeX).toFixed(2)}px, ${(F.y - start).toFixed(2)}px)`; }
+  function slip(now) {
+    const F = Read.frame, f = F.on, dt = clamp((now - sliding) / 1000, 0.001, 0.05);
+    if (!f) { sliding = 0; return; }
+    const w = 17, d = F.y - f.y, q = (F.v + w * d) * dt, e = Math.exp(-w * dt);
+    F.v = (F.v - w * q) * e; F.y = f.y + (d + q) * e; F.x = f.x;
+    for (let i = 0; i < 3; i++) F.c[i] += (f.c[i] - F.c[i]) * (1 - Math.exp(-dt * 12));
+    if (Math.abs(F.y - f.y) < 0.3 && Math.abs(F.v) < 4) { F.y = f.y; F.v = 0; F.c = f.c.slice(); setFrame(); sliding = 0; return; }
+    setFrame(); sliding = now; requestAnimationFrame(slip);
   }
   const topOf = (id) => {
     const r = id === 'me' ? lead : rows.find((q) => q.id === id);
@@ -155,7 +179,7 @@
     const b = Read.bed, top = phone() ? Read.dock.h : 0, y = b.y - window.scrollY, out = [], hw = b.w * 0.22;
     let from = top;
     if (b.r && y > -30) {
-      const x0 = Read.dock.w, half = Math.max(40, (b.x - b.r - x0) / 2);
+      const x0 = Read.dock.left + Read.dock.w, half = Math.max(40, (b.x - b.r - x0) / 2);
       out.push({ x: x0, y: y - 12, w: half, h: 24 }, { x: x0 + half, y: y - 18, w: half, h: 36 }, { x: b.x - b.r * 0.6, y, w: b.r * 0.6 + hw * 0.3, h: b.r * 0.8 });
       from = y + b.r;
     }
@@ -170,7 +194,7 @@
     main.inert = !text;
     root.classList.toggle('is-home', !text); root.classList.toggle('is-docked', text); root.classList.toggle('is-text', text);
     curtain(text ? 1 : 0);
-    if (!text) { if (onRow) onRow.el.classList.remove('is-on'); onRow = null; Read.item = null; Read.back = 0; Read.speed = 0; }
+    if (!text) { onRow = null; Read.frame.on = null; Read.item = null; Read.back = 0; Read.speed = 0; }
     look(); tell();
     if (wish) { const w = wish; wish = null; w(); }
   }
@@ -289,10 +313,12 @@
     for (const o of films) if (o !== b) pause(o);
     let v = b.querySelector('video');
     if (!v) { v = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.src = b.dataset.film; v.addEventListener('playing', () => b.classList.add('is-live'), { once: true }); b.appendChild(v); }
-    b.classList.add('is-playing');
-    v.play().catch(() => b.classList.remove('is-playing'));
+    b.classList.add('is-playing'); played();
+    v.play().catch(() => { b.classList.remove('is-playing'); played(); });
   }
-  function pause(b) { const v = b.querySelector('video'); if (v && !v.paused) v.pause(); b.classList.remove('is-playing'); }
+  function pause(b) { const v = b.querySelector('video'); if (v && !v.paused) v.pause(); if (b.classList.contains('is-playing')) { b.classList.remove('is-playing'); played(); } }
+  // the paper whose film runs is lit: its picture here, its moon in the world
+  function played() { const b = films.find((f) => f.classList.contains('is-playing')); Read.playing = b ? b.closest('.paper').dataset.id : null; main.classList.toggle('has-film', !!b); tell(); }
   function rested() {
     clearTimeout(restT);
     // a film nobody sees any more stops, but only once the page is still: stopping it can hold the page up for a moment, and in motion that is felt

@@ -29,6 +29,7 @@ window.COSMOS = {
 
   /* The six main bodies, in the order they were born; within an area they are listed newest first.
      `line` describes the picture to anyone who cannot see it. `authors` in the order of the paper, `equal` = how many of the first ones contributed equally;
+     `scores` are those of the reviewers, only where they are to be shown;
      `project` is the one address the paper links to, empty as long as there is none (the page then says "Coming soon").
      `law` is what the paper adds to the shared world: `name` in one word, `gives` in one short sentence. */
   works: [
@@ -53,7 +54,7 @@ window.COSMOS = {
     {
       id: 'gaussolve', kind: 'work', area: 'gaussians', name: 'Gaussians Can Subtract', tag: 'Scenes', born: 2026.46, color: '#7ee0b5',
       law: { name: 'Builders', gives: 'Moves the little builders who repair the houses and trees.' },
-      status: 'published', venue: 'WACV 2027, Oral',
+      status: 'published', venue: 'WACV 2027, Oral', scores: '6/5/5, max 6',
       authors: ['Yiyan Wang', 'Haohan Liu', 'Tetsuo Shibuya'], equal: 2, project: 'https://ooosn.github.io/gaussians-can-subtract/',
       title: 'Neural Dissolve Fields for Hybrid Scene Rendering',
       line: 'A learned field dissolves the mesh where views disagree, and Gaussians refill the gap.',
@@ -62,7 +63,7 @@ window.COSMOS = {
     {
       id: 'loftgs', kind: 'work', area: 'gaussians', name: 'LoFT-GS', tag: 'Light', born: 2026.65, color: '#ffd27d',
       law: { name: 'Light', gives: 'Is the sun. Drag it to move the light.' },
-      status: 'published', venue: 'ICLR 2027',
+      status: 'published', venue: 'ICLR 2027, presentation type TBD', scores: '4/4/3, max 4',
       authors: ['Yiyan Wang', 'Tetsuo Shibuya'], project: 'https://ooosn.github.io/LoFTGS/',
       title: 'Factorized Local Transport for Relightable Gaussian Splatting',
       line: 'Relightable Gaussians that keep shadow detail inside each primitive, so shadows stay sharp as the light moves.',

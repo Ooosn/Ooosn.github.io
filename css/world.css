@@ -11,7 +11,7 @@
 
 /* beside the planet the page is plain, so that nothing flies behind the text */
 #veil {
-  position: fixed; z-index: 2; top: 0; bottom: 0; right: 0; left: calc(var(--dock-w) - 40px); pointer-events: none;
+  position: fixed; z-index: 2; top: 0; bottom: 0; right: 0; left: calc(var(--dock-x) + var(--dock-w) - 40px); pointer-events: none;
   background: linear-gradient(90deg, rgba(5, 6, 8, 0), var(--bg) 64px); opacity: 0; transition: opacity 0.4s;
 }
 .is-text #veil { opacity: 1; transition-duration: 0.9s; }

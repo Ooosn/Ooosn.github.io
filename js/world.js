@@ -309,11 +309,12 @@
     P = p;
     bx = lerp(tx, d.x, e); by = lerp(ty, d.y, e);
     zoom = lerp(1, d.r / 1.36 / p, e);
-    roomR = narrow ? W : lerp(W, d.w, e);
+    roomR = narrow ? W : lerp(W, d.left + d.w, e);
     nameK = 1 - smooth(0.03, 0.26, open);
     cx = bx + shakeX; cy = by + shakeY;
     S = P * zoom * lerp(0.8, 1, growth) * (1 - 0.045 * Read.gather);   // the planet itself grows with every law it gains, and holds its breath before the stars pour out
     U = S * UK; PZ = Math.sqrt(S / 220);
+    Read.planet.x = cx; Read.planet.y = cy; Read.planet.r = S;
     rx = lerp(trx, p * 1.36, e) * zoom; ry = lerp(tr2, p * 1.2, e) * zoom;
     if (portrait) { sunRx = Math.min(W * 0.5 - 16, S * 2.0); sunRy = Math.min(S * 2.0, ty - headerBottom - 8, HV - 76 - ty); }
     else { sunRx = Math.min(tx - 34, S * 3.0); sunRy = Math.min(S * 1.5, ty - headerBottom * 0.5, H - ty - 60); }
@@ -467,7 +468,7 @@
   function follow() {
     if (intro && Read.open > 0) intro = null;
     if (!intro) setTime(yearBack(Read.back));
-    const e = bodies.find((b) => b.item.id === Read.item) || null;
+    const e = bodies.find((b) => b.item.id === Read.playing) || null;        // only the paper whose film runs is lit
     if (e !== selected) {
       selected = e; showIn = e ? 0.45 : 0;
       const st = e && G && open === 1 ? G.byId[e.item.id] : null;
@@ -1115,7 +1116,7 @@
     }
     if (hb) galHot = hb;
     galHotK = ease(galHotK, hb ? 1 : 0, dt, 8);
-    const sb = !G ? null : Read.item === 'me' ? G.byId.me : selected ? G.byId[selected.item.id] || null : null;
+    const sb = !G ? null : selected ? G.byId[selected.item.id] || null : null;
     if (sb) galSel = sb;
     galSelK = ease(galSelK, sb ? 1 : 0, dt, 5);
   }

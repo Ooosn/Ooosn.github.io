@@ -3,7 +3,7 @@
 /.claude/
 /assets/media/*
 !/assets/media/anigroom-image.*
-!/assets/media/evorig-page.*
+!/assets/media/evorig-weights.*
 !/assets/media/gaussolve-sub.*
 !/assets/media/geofield-flow.*
 !/assets/media/i2vfocal-io.*

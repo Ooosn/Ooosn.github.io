@@ -11,6 +11,7 @@
   --sans: "Segoe UI Variable Display", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
   --pad: clamp(16px, 2.4vw, 34px);
   --dock-w: 36vw; --dock-h: 0px; --dock-y: 60vh;   /* read.js: the planet's corner */
+  --size: 1; --air: 1; --words: 706px; --pic: 40%; --gap: 40px;   /* read.js: how much larger the writing is in a large window, and the space between things, which grows faster; how wide the text and its pictures are, how far from the planet's part */
   --well-x: 50vw; --well-y: 50vh;                  /* world.js: the middle of the planet on the first screen */
 }
 
@@ -32,34 +33,35 @@ a { color: inherit; text-decoration: none; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; }
 :focus-visible { outline: 2px solid var(--fg); outline-offset: 4px; border-radius: 3px; }
 
-/* ---------- name and links: in the corners first, under the planet afterwards ---------- */
+/* ---------- name and links: under the planet, once it stands beside the text; the first screen has nothing but the planet ---------- */
 
 /* read.js sets on <html>: is-home, the first screen; is-moving, on the way; is-docked, the planet in its corner; is-text, the text is there */
 
 .who, .ways, #found { position: fixed; z-index: 5; transition: opacity 0.45s; }
+html:not(.is-docked) .who, html:not(.is-docked) .ways { opacity: 0; visibility: hidden; }
 .is-moving .who, .is-moving .ways, .is-moving #found { opacity: 0; transition-duration: 0.22s; }
-.who { left: var(--pad); top: var(--pad); pointer-events: none; }
+.who { pointer-events: none; }
 .who button { pointer-events: auto; }
-.who h1 { font-size: 20px; line-height: 1.25; letter-spacing: -0.015em; }
+.who h1 { font-size: calc(20px * var(--size)); line-height: 1.25; letter-spacing: -0.015em; }
 .who h1 button { font-weight: 600; }
-.who p { margin-top: 2px; font-size: 14.5px; color: var(--dim); }
+.who p { margin-top: calc(3px * var(--size)); font-size: calc(14.5px * var(--size)); color: var(--dim); }
 .who span { white-space: nowrap; }
-.ways { right: var(--pad); top: var(--pad); display: flex; gap: 24px; font-size: 15px; line-height: 25px; color: var(--soft); }
+.ways { display: flex; gap: calc(24px * var(--size)); font-size: calc(15px * var(--size)); line-height: calc(25px * var(--size)); color: var(--soft); }
 .ways a { transition: color 0.2s; }
 .ways a:hover { color: var(--accent); }
 #found { left: var(--pad); bottom: var(--pad); font-size: 15px; color: var(--accent); }
 .is-docked #found { visibility: hidden; }
 
 .is-docked .who { left: 0; top: var(--dock-y); width: var(--dock-w); text-align: center; }
-.is-docked .ways { left: 0; right: auto; top: calc(var(--dock-y) + 92px); width: var(--dock-w); justify-content: center; }
+.is-docked .ways { left: 0; top: calc(var(--dock-y) + 100px * var(--size)); width: var(--dock-w); justify-content: center; }
 /* a narrow column breaks the name of the school in two */
-@media (min-width: 721px) and (max-width: 1010px) { .is-docked .ways { top: calc(var(--dock-y) + 114px); } }
+@media (min-width: 721px) and (max-width: 1010px) { .is-docked .ways { top: calc(var(--dock-y) + 122px); } }
 
 /* the way in: the river parts around its eye in the middle of the planet (uLens in galaxy.js), and the eye has a name, written like the names of the moons.
    --disc is the width of the planet's window. */
 .more {
   position: fixed; z-index: 5; left: var(--well-x); top: var(--well-y); width: calc(var(--disc, 560px) * 0.36); height: calc(var(--disc, 560px) * 0.36); transform: translate(-50%, -50%);
-  display: grid; place-items: center; border-radius: 50%; color: var(--fg); font-size: clamp(17px, calc(var(--disc, 560px) * 0.031), 22px); font-weight: 500; line-height: 1;
+  display: grid; place-items: center; border-radius: 50%; color: var(--fg); font-size: clamp(17px, calc(var(--disc, 560px) * 0.031), 22px * var(--size)); font-weight: 500; line-height: 1;
   visibility: hidden; transition: visibility 0s 0.6s;
 }
 /* a little light in the depth of the spiral */
@@ -73,7 +75,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 #read {
   position: relative; z-index: 3;
-  width: min(760px, 100% - var(--dock-w) - 24px - var(--pad)); margin: 0 0 0 calc(var(--dock-w) + 24px);
+  width: var(--words); margin: 0 0 0 calc(var(--dock-w) + var(--gap));
   padding: 13vh 0 42vh;
   transition: opacity 0.3s;
 }
@@ -85,16 +87,18 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 /* on the way in, what is on the screen comes up out of the stars, one piece after the other */
 .rise { animation: rise 0.95s cubic-bezier(0.16, 0.8, 0.24, 1) var(--d, 0s) both; }
 @keyframes rise { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: none; } }
-#read section { margin-top: 84px; }
-#read h2 { font-size: 24px; font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; text-wrap: balance; }
-#read h3 { font-size: 20px; font-weight: 600; line-height: 1.25; letter-spacing: -0.012em; }
-.lead { max-width: 34em; font-size: 20px; line-height: 1.5; color: var(--soft); text-wrap: pretty; }
-.creed { margin-top: 12px; color: var(--dim); }
-.title { margin-top: 4px; font-size: 16px; line-height: 1.4; color: var(--soft); text-wrap: pretty; }
-.venue, .by, .when, .links { font-size: 14.5px; line-height: 1.45; }
-.by { margin-top: 6px; color: var(--dim); }
+/* one scale for the space between things: 36 inside a paper and under a heading, 64 from paper to paper, 112 from area to area, 88 from the first lines to the first area */
+#read section { margin-top: calc(112px * var(--air)); }
+#read .lead + section { margin-top: calc(88px * var(--air)); }
+#read h2 { font-size: calc(24px * var(--size)); font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; text-wrap: balance; }
+#read h3 { font-size: calc(20px * var(--size)); font-weight: 600; line-height: 1.25; letter-spacing: -0.012em; }
+.lead { max-width: 34em; font-size: calc(20px * var(--size)); line-height: 1.5; color: var(--soft); text-wrap: pretty; }
+.creed { margin-top: calc(14px * var(--size)); color: var(--dim); }
+.title { margin-top: calc(5px * var(--size)); font-size: calc(16px * var(--size)); line-height: 1.4; color: var(--soft); text-wrap: balance; }
+.venue, .by, .when, .links { font-size: calc(14.5px * var(--size)); line-height: 1.45; }
+.by { margin-top: calc(8px * var(--size)); color: var(--dim); }
 .by b { font-weight: 500; color: var(--soft); }
-.links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; }
+.links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: calc(12px * var(--size)); }
 .links a { border-bottom: 1px solid rgba(255, 255, 255, 0.28); transition: border-color 0.2s, color 0.2s; }
 .links a:hover { color: var(--accent); border-color: currentColor; }
 .links span { color: var(--dim); }
@@ -103,14 +107,15 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .paper .links a:hover { color: var(--c); border-color: currentColor; }
 .by sup { font-size: 0.8em; line-height: 0; vertical-align: 0.28em; }
 
-.paper { display: grid; grid-template-columns: minmax(200px, 38%) 1fr; gap: 26px; align-items: center; margin-top: 34px; }
-.paper .venue { margin-bottom: 3px; color: var(--c); }
+.paper { display: grid; grid-template-columns: minmax(200px, var(--pic)) 1fr; gap: calc(36px * var(--air)); align-items: center; margin-top: calc(36px * var(--air)); }
+.paper + .paper { margin-top: calc(64px * var(--air)); }
+.paper .venue { margin-bottom: calc(4px * var(--size)); color: var(--c); }
 .paper > *:not(.fig), #read h2 { transition: opacity 0.35s; }
 .paper:not(.is-on):not(:hover):not(:focus-within) > *:not(.fig) { opacity: 0.72; }
 /* a picture is dimmed by a veil in front of it: a film that is made transparent itself stops the whole page for a moment */
 .fig::before { content: ""; position: absolute; z-index: 1; inset: 0; background: var(--bg); opacity: 0; transition: opacity 0.35s; pointer-events: none; }
 .paper:not(.is-on):not(:hover):not(:focus-within) > .fig:not(.is-playing)::before { opacity: 0.28; }
-.paper .title { max-width: 380px; }
+.paper .title, .paper .by { max-width: calc(380px * var(--size)); text-wrap: balance; }
 
 .fig { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; background: #000; }
 /* round corners by a frame in the colour of the page: a film that is really clipped round stops the whole page for a moment when it starts */
@@ -134,11 +139,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .fig.is-playing svg { opacity: 0; }
 
 /* before 3D vision: the names stand where the pictures stood, the words where the words were */
-.before .lead { margin-top: 16px; }
-.early { display: grid; grid-template-columns: minmax(200px, 38%) 1fr; gap: 26px; align-items: baseline; margin-top: 44px; }
-#read .early h3 { font-size: 17px; line-height: 1.4; text-wrap: balance; }
-.early .title { max-width: 380px; margin-top: 0; line-height: 1.5; }
-.early .links { max-width: 380px; margin-top: 10px; }
+.before .lead { margin-top: calc(20px * var(--size)); }
+.early { display: grid; grid-template-columns: minmax(200px, var(--pic)) 1fr; gap: calc(36px * var(--air)); align-items: baseline; margin-top: calc(48px * var(--air)); }
+#read .early h3 { font-size: calc(17px * var(--size)); line-height: 1.4; text-wrap: balance; }
+.early .title { max-width: calc(380px * var(--size)); margin-top: 0; line-height: 1.5; }
+.early .links { max-width: calc(380px * var(--size)); margin-top: 10px; }
 .early .links a { color: var(--dim); }
 .early .links a:hover { color: var(--accent); }
 
@@ -148,7 +153,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 @media (max-width: 720px) {
   .who h1 { font-size: 19px; }
-  .who p { font-size: 14px; }
+  .who p { margin-top: 2px; font-size: 14px; }
   .ways { gap: 16px; font-size: 14.5px; }
   .who span { display: block; }
   .is-docked .who, .is-docked .ways { left: 156px; right: 12px; width: auto; text-align: left; }
@@ -157,17 +162,12 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .is-docked .school { display: none; }
   .is-docked .ways { top: 98px; justify-content: flex-start; }
   #read { width: auto; margin: 0 var(--pad); padding: calc(var(--dock-h) + 30px) 0 50vh; }
-  #read section { margin-top: 64px; }
+  #read section, #read .lead + section { margin-top: 64px; }
   #read h2 { font-size: 22px; }
   .lead { font-size: 18px; }
   .more { width: calc(var(--disc, 300px) * 0.46); height: calc(var(--disc, 300px) * 0.46); }
-  /* nothing of the world flies through the name */
-  .is-home .who::before { content: ""; position: fixed; z-index: -1; inset: 0 0 auto; height: 150px; background: linear-gradient(var(--bg) 70%, rgba(5, 6, 8, 0)); pointer-events: none; }
-  .paper { grid-template-columns: 1fr; gap: 14px; margin-top: 30px; }
+  .paper { grid-template-columns: 1fr; gap: 14px; }
+  .paper, .paper + .paper { margin-top: 30px; }
   .early { grid-template-columns: 1fr; gap: 8px; margin-top: 36px; }
-}
-
-/* a tablet held upright: nothing of the world flies through the name there either */
-@media (min-width: 721px) and (max-aspect-ratio: 1) {
-  .is-home .who::before { content: ""; position: fixed; z-index: -1; inset: 0 0 auto; height: 112px; background: linear-gradient(var(--bg) 70%, rgba(5, 6, 8, 0)); pointer-events: none; }
+  .early .title { text-wrap: pretty; }
 }

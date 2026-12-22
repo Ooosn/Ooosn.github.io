@@ -112,9 +112,10 @@ void main() {
 precision mediump float;
 varying mediump vec4 vC;
 varying mediump vec3 vP;
+uniform mediump float uEdge;                        // how far in from the left edge of the canvas the haze has faded in
 void main() {
   float d = dot(vP.xy, vP.xy), a;
-  if (vP.z > 1.5) a = max(0.0, exp(-d * 3.2) - 0.0408);        // haze
+  if (vP.z > 1.5) a = max(0.0, exp(-d * 3.2) - 0.0408) * smoothstep(0.0, uEdge, gl_FragCoord.x);        // haze
   else if (vP.z > 0.9) { float k = 1.0 - vP.x * vP.x; a = (1.0 - vP.y * vP.y) * k * k; }      // the light on the rim
   else if (vP.z > 0.1) a = max(0.0, exp(-d * 34.0) + 0.16 * (exp(-d * 4.5) - 0.0111));       // a bright star and its glow
   else a = max(0.0, exp(-d * 3.4) - 0.0334);                    // a star is a small Gaussian
@@ -148,7 +149,7 @@ void main() {
     gl.useProgram(p);
     for (const [name, off] of [['aS', 0], ['aC', 16]]) { const l = gl.getAttribLocation(p, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, off); }
     U = {};
-    for (const n of ['uView', 'uGo', 'uBed', 'uBend', 'uSpan', 'uBox', 'uGap', 'uSmall', 'uFrom', 'uTo', 'uRing', 'uTint']) U[n] = gl.getUniformLocation(p, n);
+    for (const n of ['uView', 'uGo', 'uBed', 'uBend', 'uSpan', 'uBox', 'uGap', 'uSmall', 'uEdge', 'uFrom', 'uTo', 'uRing', 'uTint']) U[n] = gl.getUniformLocation(p, n);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.clearColor(0, 0, 0, 0);
     ok = true; document.documentElement.classList.add('has-drift');
   }
@@ -171,7 +172,7 @@ void main() {
     const strip = phone();
     left = strip ? 0 : Math.round(Read.bed.r ? Read.bed.from : Math.max(0, Read.dock.w - 40)); top = strip ? Read.dock.h : 0;
     w = Math.max(1, document.documentElement.clientWidth - left); h = Math.max(1, window.innerHeight - top);
-    ratio = Math.min(1.5, window.devicePixelRatio || 1);
+    ratio = Math.min(1.5, window.devicePixelRatio || 1, Math.sqrt(3.2e6 / (w * h)));      // on a very large window soft stars need no more than this
     const pw = Math.round(w * ratio), ph = Math.round(h * ratio);
     canvas.style.cssText = `left:${left}px;top:${top}px;width:${w}px;height:${h}px;display:block`;
     if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
@@ -222,7 +223,7 @@ void main() {
     gl.uniform4f(U.uBend, bed.r, turn, bed.from - left, bed.dip); gl.uniform1f(U.uSpan, h + 120 + (bed.r ? bed.x + bed.r : 0));
     let k = 0; spots.fill(0);
     for (const [a0, a1] of Read.gaps) if (k < 3 && a1 - y0 - top > 0 && a0 - y0 - top < h && a1 - a0 > 60) spots.set([a0 - y0 - top, Math.min(a1 - y0 - top, h + 400), a1 > 9e5 ? 1 : 0.6], k++ * 3);
-    gl.uniform3fv(U.uGap, spots); gl.uniform1f(U.uSmall, bed.words ? 0 : 1); gl.uniform4fv(U.uBox, boxes);
+    gl.uniform3fv(U.uGap, spots); gl.uniform1f(U.uSmall, bed.words ? 0 : 1); gl.uniform1f(U.uEdge, left ? 260 * ratio : 1); gl.uniform4fv(U.uBox, boxes);
     const a = place(from, y0), b = place(to, y0), white = [1, 1, 1];
     gl.uniform4f(U.uFrom, a[0], a[1], a[2], a[3]); gl.uniform4f(U.uTo, b[0], b[1], b[2], b[3]);
     gl.uniform4f(U.uRing, ringT, from ? 1 : 0, to ? 1 : 0, slide);

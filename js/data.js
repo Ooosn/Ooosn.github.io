@@ -75,7 +75,7 @@ window.COSMOS = {
       authors: ['Yiyan Wang', 'et al.'], project: '',
       title: 'Self-Evolving Gaussian Skeletal Fields for Motion-Driven Rigging',
       line: 'A standard, editable skeletal rig recovered from nothing but a moving mesh.',
-      media: { still: 'assets/media/evorig-page.jpg', film: 'assets/media/evorig-page.mp4', light: true },
+      media: { still: 'assets/media/evorig-weights.jpg', film: 'assets/media/evorig-weights.mp4', light: true },
     },
     {
       id: 'anigroom', kind: 'work', area: 'generation', name: 'AniGroom', tag: 'Fur', born: 2026.88, color: '#ff9f6b',

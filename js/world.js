@@ -41,7 +41,8 @@
     RED = [255, 84, 84], RAIN = [170, 200, 230], WOOD = [132, 104, 84], LEAF = [18, 40, 34], SKY = [120, 150, 196], EMBER = [255, 128, 72];
   const SANS = '"Segoe UI Variable Display","Segoe UI",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif';
   const MONO = 'ui-monospace,"Cascadia Mono","SF Mono",Consolas,Menlo,monospace';
-  const F_NAME = `500 14px ${SANS}`, F_MINOR = `500 12.5px ${SANS}`, F_BODY = `400 13px ${SANS}`, F_PAPER = `500 13px ${SANS}`,
+  let F_NAME = '', F_MINOR = '';                                 // the names of the moons: resize()
+  const F_BODY = `400 13px ${SANS}`, F_PAPER = `500 13px ${SANS}`,
     F_MONO = `10px ${MONO}`;
   const spaced = (px) => { if ('letterSpacing' in ctx) ctx.letterSpacing = px + 'px'; };
 
@@ -273,11 +274,12 @@
     HV = Math.min(h, window.innerHeight);                        // a phone's address bar comes and goes; the canvas does not change for it
     if (w === W && h === H && ratio === window.devicePixelRatio) return;
     W = w; H = h; ratio = window.devicePixelRatio;
+    F_NAME = `500 ${14 * Read.size}px ${SANS}`; F_MINOR = `500 ${12.5 * Read.size}px ${SANS}`;
     sizeCanvas();
     narrow = W <= 720;
     portrait = W < H * 0.9;
     const pad = clamp(W * 0.024, 16, 34);
-    headerBottom = pad + 50; headRect = { r: pad + 240, b: pad + 50 };
+    headerBottom = pad; headRect = { r: 0, b: 0 };                // nothing is written in the corners of the first screen
     settled = false;
   }
 
@@ -288,7 +290,7 @@
     const e = open;
     let tx, ty, p, trx, tr2;
     if (portrait) {
-      const top = headerBottom + 34, bottom = HV - 84;
+      const top = headerBottom + 34, bottom = HV - top;
       p = Math.max(56, Math.min(W * 0.4, (bottom - top) / 3.1));
       tx = W / 2; ty = (top + bottom) / 2;
       tr2 = Math.min((bottom - top) / 2, p * 1.6); trx = Math.min(W / 2 - 26, p * 1.42);

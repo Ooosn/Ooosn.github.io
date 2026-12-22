@@ -15,6 +15,7 @@
    Read.speed         how fast the page is being scrolled, in pixels a second, down is positive
    Read.item          id of the paper being read ('me', 'origin' or null as well)
    Read.back          0 beside the papers, then up to 1 along what came before, where the world goes back to its beginning
+   Read.size          how much larger everything is written in a large window
    Read.dock          the planet's corner: { x, y, r, w, h }, r = room for the ring, w and h = the corner itself
    Read.held          set by the world while a finger holds the sun or a comet
    Read.goTo(id)      go there, from the first screen too
@@ -31,7 +32,7 @@
   /* ---------- the text, all of it from data.js ---------- */
 
   const links = (list) => (!list || !list.length ? '' : '<p class="links">' + list.map((l) => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('') + '</p>');
-  const by = (w) => (w.authors ? `<p class="by">${w.authors.map((a, i) => (a === C.me.name ? `<b>${esc(a)}</b>` : esc(a)) + (i < (w.equal || 0) ? '<sup title="Equal contribution">*</sup>' : '')).join(', ').replace(', et al.', ' et al.')}</p>` : '');
+  const by = (w) => (w.authors ? `<p class="by">${w.authors.map((a) => esc(a).replace(/ /g, '&nbsp;')).map((a, i) => (w.authors[i] === C.me.name ? `<b>${a}</b>` : a) + (i < (w.equal || 0) ? '<sup title="Equal contribution">*</sup>' : '')).join(', ').replace(', et&nbsp;al.', ' et&nbsp;al.')}</p>` : '');
   const project = (w) => `<p class="links">${w.project ? `<a href="${esc(w.project)}" target="_blank" rel="noopener">Project</a>` : '<span>Coming soon</span>'}</p>`;
 
   const pane = '<i class="pane" aria-hidden="true"></i>';      // the outer glass of a picture
@@ -67,7 +68,7 @@
   let line = 0, H = 1, W = 1, start = 1, end = 0, onRow = null;
   let place = 'home';                                              // 'home' | 'in' | 'text' | 'out'
   const Read = {
-    open: 0, gather: 0, pour: 0, rows: [], speed: 0, held: false, item: null, back: 0, dock: { x: 0, y: 0, r: 100, w: 300, h: 0 },
+    open: 0, gather: 0, pour: 0, rows: [], speed: 0, size: 1, held: false, item: null, back: 0, dock: { x: 0, y: 0, r: 100, w: 300, h: 0 },
     onChange(fn) { listeners.push(fn); }, goTo, enter, leave, measure, figs, gaps: [], bed: { x: 0, w: 1, r: 0, y: 0, from: 0, dip: 0, words: 0 }, get place() { return place; }, get row() { return onRow && onRow.el; },
   };
   const tell = () => { for (const fn of listeners) fn(); };
@@ -75,15 +76,20 @@
   // sizes and places, only when they can have changed
   function measure() {
     W = root.clientWidth; H = window.innerHeight;
-    const d = Read.dock;
+    // a large window: everything is written a little larger, and the text begins a little to the left of the middle: the left part belongs to the planet
+    const d = Read.dock, k = phone() ? 0 : Math.min(clamp((W - 1440) / 960, 0, 2), clamp((H - 560) / 284, 0, 2)), size = 1 + 0.2 * k, air = 1 + 0.4 * k, wide = clamp((W - 1440) / 800, 0, 1);
+    const gap = Math.round(40 * air), under = 32 * air;             // the space between things grows faster than the writing
     if (phone()) {                                                 // a strip along the top, the planet at its left end
       d.h = 148; d.w = W; d.x = 74; d.y = 76; d.r = 60;
-    } else {                                                       // beside the text: the planet with the name under it
-      d.w = Math.round(clamp(W * 0.36, 280, 540)); d.h = 0; d.x = d.w / 2;
-      d.r = Math.min(d.w / 2 - 22, H * 0.29); d.y = Math.round(H * 0.43 - 34);
+    } else {                                                       // beside the text: the planet with the name under it, as large as there is room, but never larger than on the first screen
+      const name = under + 125 * size;                              // the name, the school and the links
+      d.w = Math.round(Math.max(280, W * (0.36 + 0.085 * wide))); d.h = 0; d.x = d.w / 2;
+      d.r = Math.min(d.w * 0.44, (H * 0.92 - name) / 1.94, 1.36 * Math.min(H * 0.35, W * 0.27)); d.y = Math.round((H - name) / 2);
     }
-    root.style.setProperty('--dock-w', d.w + 'px'); root.style.setProperty('--dock-h', d.h + 'px');
-    root.style.setProperty('--dock-y', Math.round(d.y + d.r * 1.06 + 34) + 'px');
+    const words = Math.round(Math.min(706 + 250 * k, W * (phone() ? 1 : 0.92) - d.w - gap));    // the river has the rest
+    Read.size = size; root.style.setProperty('--size', size.toFixed(3)); root.style.setProperty('--air', air.toFixed(3)); root.style.setProperty('--words', words + 'px'); root.style.setProperty('--pic', (40 + 5.5 * k).toFixed(2) + '%');
+    root.style.setProperty('--dock-w', d.w + 'px'); root.style.setProperty('--dock-h', d.h + 'px'); root.style.setProperty('--gap', gap + 'px');
+    root.style.setProperty('--dock-y', Math.round(d.y + d.r * 0.97 + under) + 'px');
     if (place === 'text') curtain(1);
     const y0 = window.scrollY;
     start = main.getBoundingClientRect().top + y0;
@@ -93,8 +99,8 @@
     for (const f of figs) { f.el.style.transform = ''; const b = f.el.getBoundingClientRect(); f.x = b.left; f.y = b.top + y0; f.w = b.width; f.h = b.height; f.side = b.right < W * 0.8 && f.el.parentNode.offsetWidth > b.width + 40; }
     const side = figs.find((f) => f.side), bed = Read.bed;
     if (side && !phone()) {                                        // out of the planet, along the top, and down beside the papers
-      bed.words = Math.min(W * 0.905, side.x + side.w + 26 + 380); const room = W - bed.words;
-      bed.x = bed.words + room * 0.46; bed.w = clamp(room, 190, 560); bed.y = 46; bed.r = clamp(room * 0.75, 90, 190); bed.from = d.x + d.r * 0.78; bed.dip = Math.max(0, d.y - d.r * 0.8 - bed.y);
+      bed.words = side.x + words; const room = Math.min(W - bed.words, 300 + 190 * k);
+      bed.x = bed.words + room * 0.55; bed.w = clamp(room, 130, 560); bed.y = 46; bed.r = clamp(room * 0.75, 90, 190); bed.from = d.x + d.r * 0.78; bed.dip = Math.max(0, d.y - d.r * 0.8 - bed.y);
     } else { bed.words = 0; bed.x = phone() ? W * 0.88 : d.w + (W - d.w) * 0.72; bed.w = phone() ? W * 0.86 : (W - d.w) * 0.8; bed.r = 0; }
     Read.gaps = [...main.querySelectorAll('h2')].map((el) => { let q = el; while (q && !q.previousElementSibling && q !== main) q = q.parentNode; q = q && q !== main && q.previousElementSibling; return q ? [q.getBoundingClientRect().bottom + y0, el.getBoundingClientRect().top + y0] : null; }).filter(Boolean);
     const foot = [...main.querySelectorAll('p, a')].reduce((m, el) => Math.max(m, el.getBoundingClientRect().bottom), 0);

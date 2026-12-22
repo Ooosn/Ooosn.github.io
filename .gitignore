@@ -1,0 +1,11 @@
+# only the page itself goes online; drafts, earlier versions and unused pictures stay here
+/archive/
+/.claude/
+/assets/media/*
+!/assets/media/anigroom-run.*
+!/assets/media/evorig-s.jpg
+!/assets/media/evorig.mp4
+!/assets/media/gaussolve-s.jpg
+!/assets/media/geofield-flow.*
+!/assets/media/i2vfocal-io.*
+!/assets/media/loftgs-six.*

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Yiyan Wang</title>
+  <meta name="description" content="Yiyan Wang, PhD student at the University of Tokyo. One small world: every paper adds a law to it, and where two laws cross, something new happens.">
+  <meta name="author" content="Yiyan Wang">
+  <meta name="theme-color" content="#050608">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Yiyan Wang">
+  <meta property="og:description" content="PhD student at the University of Tokyo. One small world, and every paper adds a law to it.">
+  <meta property="og:url" content="https://ooosn.github.io/">
+  <meta property="og:image" content="https://ooosn.github.io/assets/preview.jpg">
+  <link rel="canonical" href="https://ooosn.github.io/">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23050608'/%3E%3Ccircle cx='16' cy='16' r='13' fill='none' stroke='%23555'/%3E%3Ccircle cx='16' cy='16' r='6.5' fill='%23ffe3c2'/%3E%3Ccircle cx='27' cy='9' r='2.2' fill='%23ffd27d'/%3E%3Ccircle cx='5' cy='21' r='2.2' fill='%236ec8ff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/world.css">
+</head>
+<body>
+  <canvas id="galaxy" aria-hidden="true"></canvas>
+  <canvas id="stage" tabindex="0" aria-label="One small planet with a river of stars inside it. Every paper by Yiyan Wang has a job in this world: Origin is its atmosphere, I2V-FOCAL keeps dropping cars, AniGroom drops animals and EvoRig gives them bones, Gaussians Can Subtract sends a builder, LoFT-GS is the sun, and Geofield-LoRA sends comets that hit things, which the other papers then make again. The papers circle it as moons and float as stars on the river. Press See more to read about the papers; the left and right arrow keys move between them."></canvas>
+
+  <div id="veil" aria-hidden="true"></div>
+
+  <header class="who">
+    <h1><button type="button" data-go="top">Yiyan Wang</button></h1>
+    <p>PhD student, <span>The University of Tokyo</span></p>
+  </header>
+
+  <nav class="ways" aria-label="Links">
+    <a href="https://scholar.google.com/citations?user=e6jegBgAAAAJ" target="_blank" rel="noopener">Scholar</a>
+    <a href="https://github.com/Ooosn" target="_blank" rel="noopener">GitHub</a>
+    <a href="mailto:5770716834@utac.u-tokyo.ac.jp">Email</a>
+  </nav>
+
+  <button class="more" type="button" data-go="me"><span>See more</span></button>
+  <p id="found" hidden></p>
+
+  <main id="read"></main>
+  <canvas id="drift" aria-hidden="true"></canvas>
+
+  <noscript><p class="noscript">Yiyan Wang &middot; PhD student, The University of Tokyo &middot; <a href="https://scholar.google.com/citations?user=e6jegBgAAAAJ">Google Scholar</a></p></noscript>
+
+  <script src="js/data.js" defer></script>
+  <script src="js/read.js" defer></script>
+  <script src="js/drift.js" defer></script>
+  <script src="js/galaxy.js" defer></script>
+  <script src="js/world.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+/* The two canvases: the river of stars in WebGL, the world on top of it. */
+
+#stage, #galaxy { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#galaxy { pointer-events: none; }
+#drift { position: fixed; z-index: 3; display: none; pointer-events: none; }
+#stage { z-index: 1; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; outline: none; cursor: default; }
+#stage.is-hot { cursor: pointer; }
+#stage.is-grab { cursor: grab; }
+#stage.is-grabbing { cursor: grabbing; }
+#stage.is-aim { cursor: crosshair; }
+
+/* beside the planet the page is plain, so that nothing flies behind the text */
+#veil {
+  position: fixed; z-index: 2; top: 0; bottom: 0; right: 0; left: calc(var(--dock-w) - 40px); pointer-events: none;
+  background: linear-gradient(90deg, rgba(5, 6, 8, 0), var(--bg) 64px); opacity: 0; transition: opacity 0.4s;
+}
+.is-text #veil { opacity: 1; transition-duration: 0.9s; }
+
+.noscript { position: fixed; left: var(--pad); bottom: var(--pad); color: var(--dim); }
+.noscript a { color: var(--fg); text-decoration: underline; }
+
+/* on a phone the world lies over the text and is cut off where the text begins: in the end it is a strip along the top */
+@media (max-width: 720px) {
+  #stage, #galaxy { height: 100lvh; clip-path: inset(0 0 var(--cut, 0px) 0); }
+  #galaxy { z-index: 4; }
+  #stage { z-index: 4; }
+  #veil { z-index: 4; bottom: auto; left: 128px; height: var(--dock-h); background: linear-gradient(90deg, rgba(5, 6, 8, 0), var(--bg) 26px); }
+  #veil::after { content: ""; position: absolute; left: -128px; right: 0; top: 100%; height: 26px; background: linear-gradient(var(--bg), rgba(5, 6, 8, 0)); }
+}

@@ -1640,7 +1640,7 @@
     const r2 = S * S, x0 = lens.home ? lens.home[0] : cx, y0 = lens.home ? lens.home[1] : cy, ax = Math.max(W, H * 0.7) * 0.72, ay = H * 0.72;
     ctx.fillStyle = 'rgb(235,233,228)';
     for (const s of stars) {
-      const u = (s.x + skyFall * (0.7 + 0.6 * s.y)) % 1, r = 1 - u, th = s.y * TAU * 7 + 1.3 * Math.log(1.02 / (r + 0.02)), x = x0 + Math.cos(th) * ax * r, y = y0 + Math.sin(th) * ay * r;
+      const q = s.x + skyFall * (0.7 + 0.6 * s.y), u = q - Math.floor(q), r = 1 - u, th = s.y * TAU * 7 + 1.3 * Math.log(1.02 / (r + 0.02)), x = x0 + Math.cos(th) * ax * r, y = y0 + Math.sin(th) * ay * r;
       if (x < 0 || y < 0 || x > W || y > H || (x - cx) * (x - cx) + (y - cy) * (y - cy) < r2) continue;      // the planet is in front of them
       const tw = (reduce ? 1 : 0.62 + 0.38 * Math.sin(clock * s.f + s.ph)) * Math.min(1, u * 12);
       ctx.globalAlpha = s.o * tw; ctx.fillRect(x, y, s.s, s.s);
@@ -2934,7 +2934,7 @@
   /* ---------- frame ---------- */
 
   function step(dt) {
-    clock += dt; if (!reduce) skyFall += dt * (0.0025 + 0.0085 * (1 - Read.open) + 0.012 * lens.hot + 0.1 * Read.gather);
+    clock += dt; if (!reduce) skyFall += dt * (0.011 - 0.0145 * Read.open + 0.012 * lens.hot + 0.1 * Read.gather);      // toward the well, and once it is open away from it
     if (intro) {
       intro.t += dt;
       setTime(introTime(intro.t)); appear = clamp(intro.t / 0.7, 0, 1);

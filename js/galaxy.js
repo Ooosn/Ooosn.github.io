@@ -303,7 +303,8 @@ void main() {
         px = mix(mix(px, c, smoothstep(0.0, 0.42, u)), to, smoothstep(0.16, 0.52, u)) + side * sin(u * 6.5 + h2 * 6.0) * hump * (1.0 - u) * uView.x * 0.08;
         inside = max(inside, smoothstep(0.0, 0.12, u));
         alpha = min(1.0, alpha * (1.0 + 2.0 * hump) + 0.1 * hump) * (1.0 - smoothstep(0.66, 1.0, u));
-        col = mix(col, tone(mix(vec3(0.46, 0.62, 1.0), vec3(0.8, 0.88, 1.0), h3), 0.2 + 0.16 * w), smoothstep(0.2, 0.7, u));
+        vec3 ice = mix(vec3(0.5, 0.66, 1.0), vec3(0.84, 0.9, 1.0), h3); ice = mix(ice, vec3(1.0, 0.78, 0.52), step(0.88, fract(h * 531.7)) * 0.6);
+        col = mix(col, tone(ice, 0.2 + 0.16 * w), smoothstep(0.0, 0.62, u));      // on the way it takes the colours of the river, little by little
         size *= 1.0 + (0.7 + 1.1 * step(0.9, h3)) * hump;
       }
     }

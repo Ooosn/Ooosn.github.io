@@ -105,7 +105,8 @@
     for (const f of figs) { f.el.style.transform = ''; const b = f.el.getBoundingClientRect(); f.x = b.left; f.y = b.top + y0; f.w = b.width; f.h = b.height; f.side = b.right < left + V * 0.8 && f.el.parentNode.offsetWidth > b.width + 40; }
     const bed = Read.bed;
     if (!phone()) {                                        // out of the planet, along the top, and down beside the papers
-      bed.left = homeX; bed.words = homeX + words; const room = Math.min(left + V - bed.words, 300 + 190 * k);
+      bed.left = homeX; bed.words = homeX + words; const room = Math.min(W - bed.words, 300 + 190 * k + 50 * soft(2.05, 2.35, q));      // beside the 16:9 page there is more room: it spreads into the sky
+     
       bed.x = bed.words + room * (slim ? 0.42 : 0.55); bed.w = clamp(room, 130, 560); bed.y = 46; bed.r = clamp(room * 0.75, 90, 190); bed.from = d.x + d.r * 0.78; bed.dip = Math.max(0, d.y - d.r * 0.8 - bed.y);
     } else { bed.words = 0; bed.x = W * 0.88; bed.w = W * 0.86; bed.r = 0; }
     Read.gaps = [...main.querySelectorAll('h2')].map((el) => { let q = el; while (q && !q.previousElementSibling && q !== main) q = q.parentNode; q = q && q !== main && q.previousElementSibling; return q ? [q.getBoundingClientRect().bottom + y0, el.getBoundingClientRect().top + y0] : null; }).filter(Boolean);

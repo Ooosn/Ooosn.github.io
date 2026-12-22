@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://ooosn.github.io/sitemap.xml

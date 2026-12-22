@@ -482,7 +482,6 @@
     }
   }
   Read.onChange(follow);
-  Read.onSwitch(toggle);
 
   /* ---------- things the visitor can do ---------- */
 

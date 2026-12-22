@@ -19,7 +19,6 @@
    Read.held          set by the world while a finger holds the sun or a comet
    Read.goTo(id)      go there, from the first screen too
    Read.onChange(fn)  fn() after everything that changed any of these
-   Read.onSwitch(fn)  fn(id) -> is that paper's part of the world still on, after the visitor flipped it
 */
 (() => {
   'use strict';
@@ -32,7 +31,8 @@
   /* ---------- the text, all of it from data.js ---------- */
 
   const links = (list) => (!list || !list.length ? '' : '<p class="links">' + list.map((l) => `<a href="${esc(l.href)}" target="_blank" rel="noopener">${esc(l.label)}</a>`).join('') + '</p>');
-  const part = (w) => `<p class="part"><span>${esc(w.law.gives)}</span><button type="button" data-switch="${esc(w.id)}" aria-pressed="true">Turn off</button></p>`;
+  const by = (w) => (w.authors ? `<p class="by">${w.authors.map((a, i) => (a === C.me.name ? `<b>${esc(a)}</b>` : esc(a)) + (i < (w.equal || 0) ? '<sup title="Equal contribution">*</sup>' : '')).join(', ').replace(', et al.', ' et al.')}</p>` : '');
+  const project = (w) => `<p class="links">${w.project ? `<a href="${esc(w.project)}" target="_blank" rel="noopener">Project</a>` : '<span>Coming soon</span>'}</p>`;
 
   const pane = '<i class="pane" aria-hidden="true"></i>';      // the outer glass of a picture
   function paper(w) {
@@ -40,8 +40,7 @@
     const fig = !m ? '' : m.film
       ? `<button class="fig${m.light ? ' fig--light' : ''}" type="button" data-film="${esc(m.film)}" aria-label="Play the film of ${esc(w.name)}">${pane}${img}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.6v12.8L18.6 12z" fill="currentColor"/></svg></button>`
       : `<div class="fig${m.light ? ' fig--light' : ''}">${pane}${img}</div>`;
-    const by = w.authors ? `<p class="by">${w.authors.map((a) => (a === C.me.name ? `<b>${esc(a)}</b>` : esc(a))).join(', ')}</p>` : '';
-    return `<article class="paper" data-id="${esc(w.id)}" style="--c:${esc(w.color)}">${fig}<div><p class="venue">${esc(w.venue)}</p><h3>${esc(w.name)}</h3><p class="title">${esc(w.title)}</p>${by}${links(w.links)}${part(w)}</div></article>`;
+    return `<article class="paper" data-id="${esc(w.id)}" style="--c:${esc(w.color)}">${fig}<div><p class="venue">${esc(w.venue)}</p><h3>${esc(w.name)}</h3><p class="title">${esc(w.title)}</p>${by(w)}${project(w)}</div></article>`;
   }
 
   function build() {
@@ -54,8 +53,7 @@
     // what came before; every piece of it is read as the atmosphere, and the world goes back to its beginning meanwhile
     const o = C.origin, id = `data-id="${esc(o.id)}"`;
     h += `<section class="before" style="--c:${esc(o.color)}"><h2>${esc(o.title)}</h2><div class="lead" ${id}><p>${esc(o.line)}</p></div>`
-      + o.items.map((p) => `<div class="early" ${id}><h3>${esc(p.what)}</h3><div><p class="title">${esc(p.text)}</p>${links(p.links)}</div></div>`).join('')
-      + `<div class="lead" ${id}><p>${esc(o.end)}</p></div></section>`;
+      + o.items.map((p) => `<div class="early" ${id}><h3>${esc(p.what)}</h3><div><p class="title">${esc(p.text)}</p>${links(p.links)}</div></div>`).join('') + '</section>';
     main.innerHTML = h;
   }
   build();
@@ -66,11 +64,11 @@
   const lead = rows.find((r) => r.id === 'me'), last = rows[rows.length - 1], before = rows.find((r) => r.id === C.origin.id) || last;
   const phone = () => W <= 720;
   const figs = [...main.querySelectorAll('.fig')].map((el) => { const p = el.closest('.paper'), n = parseInt(p.style.getPropertyValue('--c').trim().slice(1), 16); return { el, pane: el.querySelector('.pane'), id: p.dataset.id, c: [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255], x: 0, y: 0, w: 1, h: 1, side: false, lit: false, leans: false }; });
-  let line = 0, H = 1, W = 1, start = 1, end = 0, flip = null, onRow = null;
+  let line = 0, H = 1, W = 1, start = 1, end = 0, onRow = null;
   let place = 'home';                                              // 'home' | 'in' | 'text' | 'out'
   const Read = {
     open: 0, gather: 0, pour: 0, rows: [], speed: 0, held: false, item: null, back: 0, dock: { x: 0, y: 0, r: 100, w: 300, h: 0 },
-    onChange(fn) { listeners.push(fn); }, onSwitch(fn) { flip = fn; }, goTo, enter, leave, measure, figs, gaps: [], bed: { x: 0, w: 1, r: 0, y: 0, from: 0, dip: 0, words: 0 }, get place() { return place; }, get row() { return onRow && onRow.el; },
+    onChange(fn) { listeners.push(fn); }, goTo, enter, leave, measure, figs, gaps: [], bed: { x: 0, w: 1, r: 0, y: 0, from: 0, dip: 0, words: 0 }, get place() { return place; }, get row() { return onRow && onRow.el; },
   };
   const tell = () => { for (const fn of listeners) fn(); };
 
@@ -275,10 +273,7 @@
   main.addEventListener('click', (ev) => {
     const b = ev.target.closest('button');
     if (!b) return;
-    if (b.dataset.switch) {
-      const on = flip ? !!flip(b.dataset.switch) : true;
-      b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.textContent = on ? 'Turn off' : 'Turn on';
-    } else if (b.dataset.film) { if (b.classList.contains('is-playing')) { b.dataset.stopped = '1'; pause(b); } else { delete b.dataset.stopped; play(b); } }
+    if (b.dataset.film) { if (b.classList.contains('is-playing')) { b.dataset.stopped = '1'; pause(b); } else { delete b.dataset.stopped; play(b); } }
   });
 
   // the film of the paper being read runs; it is fetched only once somebody stays with that paper for a moment

@@ -89,12 +89,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .lead { max-width: 34em; font-size: 20px; line-height: 1.5; color: var(--soft); text-wrap: pretty; }
 .creed { margin-top: 12px; color: var(--dim); }
 .title { margin-top: 4px; font-size: 16px; line-height: 1.4; color: var(--soft); text-wrap: pretty; }
-.venue, .by, .when, .links, .part { font-size: 14.5px; line-height: 1.45; }
+.venue, .by, .when, .links { font-size: 14.5px; line-height: 1.45; }
 .by { margin-top: 6px; color: var(--dim); }
 .by b { font-weight: 500; color: var(--soft); }
 .links { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; }
 .links a { border-bottom: 1px solid rgba(255, 255, 255, 0.28); transition: border-color 0.2s, color 0.2s; }
 .links a:hover { color: var(--accent); border-color: currentColor; }
+.links span { color: var(--dim); }
+.by sup { font-size: 0.8em; line-height: 0; vertical-align: 0.28em; }
 
 .paper { display: grid; grid-template-columns: minmax(200px, 38%) 1fr; gap: 26px; align-items: center; margin-top: 34px; }
 .paper .venue { margin-bottom: 3px; color: var(--c); }
@@ -125,13 +127,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .fig.is-live video { opacity: 0.99; }
 .fig.is-playing svg { opacity: 0; }
 
-/* what the paper does in the world: one line, only while it is being read */
-.part { display: flex; align-items: baseline; gap: 14px; margin-top: 10px; color: var(--c); opacity: 0; transition: opacity 0.35s; }
-.is-on .part, .paper:focus-within .part { opacity: 1; }
-.paper:not(.is-on) .part button { pointer-events: none; }
-.part button { flex: none; color: var(--dim); border-bottom: 1px solid rgba(255, 255, 255, 0.28); transition: color 0.2s; }
-.part button:hover, .part button[aria-pressed="false"] { color: var(--fg); }
-
 /* before 3D vision: the names stand where the pictures stood, the words where the words were */
 .before .lead { margin-top: 16px; }
 .early { display: grid; grid-template-columns: minmax(200px, 38%) 1fr; gap: 26px; align-items: baseline; margin-top: 44px; }
@@ -140,7 +135,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .early .links { max-width: 380px; margin-top: 10px; }
 .early .links a { color: var(--dim); }
 .early .links a:hover { color: var(--accent); }
-.early + .lead { margin-top: 60px; }
 
 @media (max-width: 960px) and (min-width: 721px) {
   .paper { grid-template-columns: 1fr; gap: 16px; }

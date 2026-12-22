@@ -63,7 +63,7 @@ window.COSMOS = {
     {
       id: 'loftgs', kind: 'work', area: 'gaussians', name: 'LoFT-GS', tag: 'Light', born: 2026.65, color: '#ffd27d',
       law: { name: 'Light', gives: 'Is the sun. Drag it to move the light.' },
-      status: 'published', venue: 'ICLR 2027, presentation type TBD', scores: '4/4/3, max 4',
+      status: 'published', venue: 'ICLR 2027, presentation type TBD', scores: '4/3/3, max 4',
       authors: ['Yiyan Wang', 'Tetsuo Shibuya'], project: 'https://ooosn.github.io/LoFTGS/',
       title: 'Factorized Local Transport for Relightable Gaussian Splatting',
       line: 'Relightable Gaussians that keep shadow detail inside each primitive, so shadows stay sharp as the light moves.',

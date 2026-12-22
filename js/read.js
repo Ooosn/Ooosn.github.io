@@ -72,7 +72,7 @@
   let place = 'home';                                              // 'home' | 'in' | 'text' | 'out'
   const Read = {
     open: 0, gather: 0, pour: 0, rows: [], speed: 0, size: 1, held: false, item: null, back: 0, dock: { x: 0, y: 0, r: 100, left: 0, w: 300, h: 0, name: 0 }, planet: { x: 0, y: 0, r: 0 }, frame: { x: 0, y: 0, w: 0, h: 0, v: 0, c: [1, 1, 1], on: null }, playing: null,
-    onChange(fn) { listeners.push(fn); }, goTo, enter, leave, measure, figs, gaps: [], bed: { x: 0, w: 1, r: 0, y: 0, from: 0, dip: 0, words: 0 }, get place() { return place; }, get row() { return onRow && onRow.el; },
+    onChange(fn) { listeners.push(fn); }, goTo, enter, leave, measure, figs, gaps: [], bed: { x: 0, w: 1, r: 0, y: 0, from: 0, dip: 0, left: 0, words: 0 }, get place() { return place; }, get row() { return onRow && onRow.el; },
   };
   const tell = () => { for (const fn of listeners) fn(); };
 
@@ -80,8 +80,8 @@
   function measure() {
     W = root.clientWidth; H = window.innerHeight;
     // a large window: everything is written a little larger, and the text begins a little to the left of the middle: the left part belongs to the planet
-    // a very wide one is not filled from edge to edge: people look at its middle, and the sky has the sides
-    const d = Read.dock, V = phone() ? W : Math.min(W, Math.max(1440, H * 2.05)), left = Math.round((W - V) / 2);
+    // a very wide one (21:9 and wider) shows the page exactly as a 16:9 window of that height does, in its middle, and the sky has both sides
+    const d = Read.dock, q = W / H, V = phone() ? W : Math.round(H * (q < 2.05 ? q : 2.05 + (16 / 9 - 2.05) * soft(2.05, 2.35, q))), left = Math.round((W - V) / 2), slim = W <= 960;
     const k = phone() ? 0 : Math.min(clamp((V - 1440) / 960, 0, 2), clamp((H - 560) / 284, 0, 2)), size = 1 + 0.2 * k, air = 1 + 0.4 * k, wide = clamp((V - 1440) / 800, 0, 1);
     const gap = Math.round(40 * air), under = 32 * air;             // the space between things grows faster than the writing
     if (phone()) {                                                 // a strip along the top, the planet at its left end
@@ -90,9 +90,9 @@
       const name = under + 125 * size;                              // the name, the school and the links
       d.w = Math.round(Math.max(280, V * (0.36 + 0.085 * wide))); d.h = 0; d.left = left; d.x = left + d.w / 2;
       d.name = 125 * size;
-      d.r = Math.min(d.w * 0.44, (H * 0.92 - name) / 1.94, 1.36 * Math.min(H * 0.35, W * 0.27)); d.y = Math.round((H - name) / 2);
+      d.r = Math.min(d.w * 0.44, (H * 0.92 - name) / 1.94, 1.36 * Math.min(H * 0.35, V * 0.27)); d.y = Math.round((H - name) / 2);
     }
-    const words = Math.round(Math.min(706 + 250 * k, V * (phone() ? 1 : 0.92) - d.w - gap));    // the river has the rest
+    const words = Math.round(Math.min(706 + 250 * k, V * (phone() ? 1 : slim ? 0.885 : 0.92) - d.w - gap));    // the river has the rest
     Read.size = size; root.style.setProperty('--size', size.toFixed(3)); root.style.setProperty('--air', air.toFixed(3)); root.style.setProperty('--words', words + 'px'); root.style.setProperty('--pic', (40 + 5.5 * k).toFixed(2) + '%');
     root.style.setProperty('--dock-x', d.left + 'px'); root.style.setProperty('--dock-w', d.w + 'px'); root.style.setProperty('--dock-h', d.h + 'px'); root.style.setProperty('--gap', gap + 'px');
     root.style.setProperty('--dock-y', Math.round(d.y + d.r * 0.97 + under) + 'px');
@@ -103,11 +103,11 @@
     line = d.h + (H - d.h) * 0.45;
     for (const r of rows) { const b = r.el.getBoundingClientRect(); r.mid = b.top + y0 + b.height / 2; }
     for (const f of figs) { f.el.style.transform = ''; const b = f.el.getBoundingClientRect(); f.x = b.left; f.y = b.top + y0; f.w = b.width; f.h = b.height; f.side = b.right < left + V * 0.8 && f.el.parentNode.offsetWidth > b.width + 40; }
-    const side = figs.find((f) => f.side), bed = Read.bed;
-    if (side && !phone()) {                                        // out of the planet, along the top, and down beside the papers
-      bed.words = side.x + words; const room = Math.min(W - bed.words, 300 + 190 * k);
-      bed.x = bed.words + room * 0.55; bed.w = clamp(room, 130, 560); bed.y = 46; bed.r = clamp(room * 0.75, 90, 190); bed.from = d.x + d.r * 0.78; bed.dip = Math.max(0, d.y - d.r * 0.8 - bed.y);
-    } else { bed.words = 0; bed.x = phone() ? W * 0.88 : d.w + (W - d.w) * 0.72; bed.w = phone() ? W * 0.86 : (W - d.w) * 0.8; bed.r = 0; }
+    const bed = Read.bed;
+    if (!phone()) {                                        // out of the planet, along the top, and down beside the papers
+      bed.left = homeX; bed.words = homeX + words; const room = Math.min(left + V - bed.words, 300 + 190 * k);
+      bed.x = bed.words + room * (slim ? 0.42 : 0.55); bed.w = clamp(room, 130, 560); bed.y = 46; bed.r = clamp(room * 0.75, 90, 190); bed.from = d.x + d.r * 0.78; bed.dip = Math.max(0, d.y - d.r * 0.8 - bed.y);
+    } else { bed.words = 0; bed.x = W * 0.88; bed.w = W * 0.86; bed.r = 0; }
     Read.gaps = [...main.querySelectorAll('h2')].map((el) => { let q = el; while (q && !q.previousElementSibling && q !== main) q = q.parentNode; q = q && q !== main && q.previousElementSibling; return q ? [q.getBoundingClientRect().bottom + y0, el.getBoundingClientRect().top + y0] : null; }).filter(Boolean);
     const foot = [...main.querySelectorAll('p, a')].reduce((m, el) => Math.max(m, el.getBoundingClientRect().bottom), 0);
     if (foot) Read.gaps.push([foot + y0, 1e6]);

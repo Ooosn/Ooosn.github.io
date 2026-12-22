@@ -58,7 +58,7 @@
   const col = (id, fb) => (law[id] ? law[id].rgb : fb);
   const AIR = col('origin', [201, 183, 154]), CARC = col('i2vfocal', [255, 111, 145]), GND = col('gaussolve', [126, 224, 181]),
     SUNC = col('loftgs', [255, 210, 125]), BONE = col('evorig', [110, 200, 255]), FURC = col('anigroom', [255, 159, 107]);
-  const COMC = col('geofield', [180, 155, 255]), CLEAN = [196, 226, 255];
+  const BIGC = mix(EMBER, RED, 0.5), COMC = col('geofield', [180, 155, 255]), CLEAN = [196, 226, 255];
   let aAir = 0, aAirV = 0, aCar = 0, aCom = 0, aGnd = 0, aGndLin = 0, aSun = 0, aRig = 0, aFur = 0, aFurLin = 0,
     aCloud = 0, aBird = 0, growth = 0;
   let airK = 1;                                  // how much atmosphere is left: a big comet strips it, Origin grows it back
@@ -317,7 +317,8 @@
     Read.planet.x = cx; Read.planet.y = cy; Read.planet.r = S;
     rx = lerp(trx, p * 1.36, e) * zoom; ry = lerp(tr2, p * 1.2, e) * zoom;
     if (portrait) { sunRx = Math.min(W * 0.5 - 16, S * 2.0); sunRy = Math.min(S * 2.0, ty - headerBottom - 8, HV - 76 - ty); }
-    else { sunRx = Math.min(tx - 34, S * 3.0); sunRy = Math.min(S * 1.5, ty - headerBottom * 0.5, H - ty - 60); }
+    else { sunRx = Math.min(tx - 34, S * 3.0, H * (8 / 9 + smooth(2.35, 2.05, W / H)) - 34);      // on a very wide window it stays inside the 16:9 in the middle
+      sunRy = Math.min(S * 1.5, ty - headerBottom * 0.5, H - ty - 60); }
     sunRx = lerp(sunRx, d.r, e); sunRy = lerp(sunRy, d.r * 0.98, e);
   }
 
@@ -1155,10 +1156,10 @@
     return ts[ts.length - 1];
   }
   // where a comet comes from: just past the edge of the screen, on its target's side of the sky
-  function entry(th) {
+  function entry(th, lean) {
     let best = null;
     for (let i = 0; i < 8; i++) {
-      let a = th + (rnd() - 0.5) * 1.6;
+      let a = th + (lean == null ? (rnd() - 0.5) * 1.6 : lean);
       if (open > 0.5 && Math.sin(a) > 0.2) a = Math.cos(a) >= 0 ? 0.2 : PI - 0.2;   // the name is under the planet then: in from the side
       if (open > 0.5 && !portrait && Math.cos(a) > -0.1) a = -PI / 2 + (rnd() - 0.5) * 0.5;       // and never from the side of the text: from above instead
       const ux = Math.cos(a), uy = Math.sin(a);
@@ -1167,7 +1168,7 @@
       if (ux < -0.01) d = Math.min(d, (-40 - cx) / ux);
       if (uy > 0.01) d = Math.min(d, (H + 40 - cy) / uy);
       if (uy < -0.01) d = Math.min(d, (-40 - cy) / uy);
-      const ex = cx + ux * d, ey = cy + uy * d, k = clamp(d / S, 1.9, 4.2);
+      const ex = cx + ux * d, ey = cy + uy * d, k = lean == null ? clamp(d / S, 1.9, 4.2) : clamp(d / S * 1.55, 2.6, 12);
       best = [ux * k, uy * k];
       if (portrait || !(ex < headRect.r + 60 && ey < headRect.b + 60)) break;   // not out of the name
     }
@@ -1175,8 +1176,9 @@
   }
   function launch(big, kind, sure) {
     const tgt = big ? null : chooseTarget(kind);
-    const th = tgt ? tgt.th() : rnd() * TAU - PI, p0 = reduce ? [1.75, -1.05] : entry(th);
-    const c = { big, ph: reduce ? 'park' : 'fly', t: 0, dur: big ? 10 : 5 + rnd() * 2, p0, bend: null, tgt, th, end: null, rx: p0[0], ry: p0[1], x: -1e4, y: -1e4, vx: 0, vy: 0,
+    // the big one strikes out of an upper corner, right across the sky; beside the text always out of the left one
+    const sg = open > 0.5 || rnd() < 0.5 ? -1 : 1, th = tgt ? tgt.th() : big ? -PI / 2 + sg * (0.15 + rnd() * 0.55) : rnd() * TAU - PI, p0 = reduce ? [1.75, -1.05] : entry(th, big ? -PI / 2 + sg * (0.75 + rnd() * 0.35) - th : null);
+    const c = { big, ph: reduce ? 'park' : 'fly', t: 0, dur: big ? 1.5 : 5 + rnd() * 2, p0, bend: null, tgt, th, end: null, rx: p0[0], ry: p0[1], x: -1e4, y: -1e4, vx: 0, vy: 0,
       k: 0.5, shown: 0, fade: reduce ? 1 : 0, held: false, hx: 0, hy: 0, vrx: 0, vry: 0, burn: !big && !sure && aAirV > 0.5 && rnd() < 0.25, hist: [], emit: 0 };
     comets.push(c); comN++;
     if (big) lastBig = clock;
@@ -1187,6 +1189,10 @@
     if (c.tgt && targetAlive(c.tgt)) { const [x, y] = c.tgt.at(); if (x > -1e3) c.end = [(x - cx) / S, (y - cy) / S]; }
     if (!c.end) { const r = rAt(c.th) / S; c.end = [Math.cos(c.th) * r, Math.sin(c.th) * r]; }
     const P0 = c.p0, P3 = c.end, dx = P3[0] - P0[0], dy = P3[1] - P0[1], L = Math.hypot(dx, dy) || 1;
+    if (c.big) {                                                   // the big one does not swing round anything: straight at the planet, with hardly a bend
+      const b = 0.05 * (c.p0[0] >= P3[0] ? 1 : -1) * 4 * u * (1 - u);
+      return [P0[0] + dx * u + dy * b, P0[1] + dy * u - dx * b];
+    }
     const mx = (P0[0] + P3[0]) / 2, my = (P0[1] + P3[1]) / 2;
     let nx = -dy / L, ny = dx / L;
     if (c.bend == null) {
@@ -1209,10 +1215,11 @@
   function impact(c, tgt, th) {
     const big = c.big, p = polar(th, rAt(th));
     c.ph = 'gone'; c.t = 0;
-    rings.push({ x: p[0], y: p[1], t: 0, big });
+    rings.push({ x: p[0], y: p[1], t: 0, big }); if (big) rings.push({ x: p[0], y: p[1], t: -0.13, big });
     ripple(p[0], p[1], big ? 2 : 1);
-    flashK = Math.max(flashK, big ? 1 : 0.14); shakeK = Math.max(shakeK, big ? 1 : 0.28);
-    for (let k = 0; k < (big ? 70 : 20); k++) { const a = rnd() * TAU, v = (30 + rnd() * (big ? 220 : 90)) * PZ; sparks.push({ x: p[0], y: p[1], vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 0.4 + rnd() * (big ? 1.2 : 0.6) }); }
+    flashK = Math.max(flashK, big ? 1 : 0.14); shakeK = Math.max(shakeK, big ? 1.5 : 0.28);
+    // out of the big hole everything flies up, away from the planet
+    for (let k = 0; k < (big ? 130 : 20); k++) { const a = big && k % 5 ? th + (rnd() - 0.5) * 2.7 : rnd() * TAU, v = (30 + rnd() * (big ? 420 : 90)) * PZ; sparks.push({ x: p[0], y: p[1], vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, life: 0.4 + rnd() * (big ? 1.2 : 0.6) }); }
     embers.push({ th, t: 0 });
     if (embers.length > 24) embers.shift();
     if (big) { bigImpact(th); return; }
@@ -1277,7 +1284,7 @@
       if (m > 5) { vx *= 5 / m; vy *= 5 / m; }
       c.ph = 'free'; c.vrx = vx; c.vry = vy; c.t = 0; c.tgt = null; c.burn = false;
     } else {                                                       // let go: it falls in from here
-      c.ph = 'fly'; c.p0 = [c.rx, c.ry]; c.t = 0; c.dur = 3 + rnd() * 1.5; c.end = null; c.bend = null;
+      c.ph = 'fly'; c.p0 = [c.rx, c.ry]; c.t = 0; c.dur = c.big ? 1.3 : 3 + rnd() * 1.5; c.end = null; c.bend = null;
       if (!c.big && (!c.tgt || !targetAlive(c.tgt))) c.tgt = chooseTarget();
       if (c.tgt) c.th = c.tgt.th();
     }
@@ -1303,9 +1310,10 @@
       } else if (c.held) { c.rx = (c.hx - cx) / S; c.ry = (c.hy - cy) / S; c.fade = 1; }
       else if (c.ph === 'park') c.fade = 1;
       else if (c.ph === 'fly') {
-        c.fade = Math.min(1, c.fade + dt / 0.8);
+        c.fade = Math.min(1, c.fade + dt / (c.big ? 0.12 : 0.8));
         c.t = Math.min(1, c.t + dt / c.dur);
-        [c.rx, c.ry] = pathAt(c, Math.pow(c.t, 1.45));              // faster and faster as it falls in
+        [c.rx, c.ry] = pathAt(c, c.big ? c.t * (0.6 + 0.4 * c.t * c.t) : Math.pow(c.t, 1.45));      // faster and faster as it falls in; the big one is at full speed when it comes into sight
+        if (c.big) { const e = smooth(0.35, 1, c.t); shakeK = Math.max(shakeK, 0.52 * e * e); }        // the ground feels it coming
         const r = Math.hypot(c.rx, c.ry), th = Math.atan2(c.ry, c.rx);
         if (c.burn && r < rAt(th) / S + 0.17) burnUp(c, th, r);
         else if (c.t >= 1) impact(c, c.tgt, th);
@@ -1321,7 +1329,7 @@
           impact(c, best, th);
         } else if (sx < -160 || sx > W + 160 || sy < -160 || sy > H + 160 || c.t > 14) { c.ph = 'gone'; c.t = 0; }
       }
-      if (c.ph !== 'gone') c.k = (c.held || c.ph === 'free' || c.ph === 'park' ? 1 : 0.65 + 0.35 * smooth(0, 0.85, c.t)) * (c.big ? 1.9 : 1);
+      if (c.ph !== 'gone') c.k = (c.held || c.ph === 'free' || c.ph === 'park' ? 1 : 0.65 + 0.35 * smooth(0, 0.85, c.t)) * (c.big ? (c.ph === 'fly' ? 1.3 + 2 * c.t * c.t : 2) : 1);      // the big one grows as it comes
       c.shown = (cometB ? cometB.vis : 1) * aCom * c.fade;
       if (c.ph !== 'gone') {
         const ox = cx + c.rx * S, oy = cy + c.ry * S;
@@ -1333,20 +1341,20 @@
         if (!reduce) c.hist.push({ rx: c.rx, ry: c.ry, t: clock });
         // dust thrown off the head: it drifts slowly, a little away from the sun
         if (c.shown > 0.05 && !reduce) {
-          c.emit += dt * (c.big ? 80 : 30);
+          c.emit += dt * (c.big ? 260 : 30);
           let ax = 0, ay = 0;
           if (aSun > 0.01) { ax = c.x - sunX; ay = c.y - sunY; const am = Math.hypot(ax, ay) || 1; ax /= am; ay /= am; }
           while (c.emit >= 1 && tailP.length < 300) {
             c.emit -= 1;
-            const a0 = rnd() * TAU, sp = (5 + rnd() * 14) * PZ;
-            tailP.push({ x: c.x + (rnd() - 0.5) * 4 * c.k, y: c.y + (rnd() - 0.5) * 4 * c.k, vx: -c.vx * 0.05 + Math.cos(a0) * sp + ax * 16 * PZ * aSun, vy: -c.vy * 0.05 + Math.sin(a0) * sp + ay * 16 * PZ * aSun,
-              age: 0, life: 1 + rnd() * 1.4, s: (0.6 + rnd() * 1.2) * Math.sqrt(c.k), big: c.big });
+            const a0 = rnd() * TAU, sp = (5 + rnd() * 14) * PZ * (c.big ? 4 : 1);
+            tailP.push({ x: c.x + (rnd() - 0.5) * (c.big ? 9 : 4) * c.k, y: c.y + (rnd() - 0.5) * (c.big ? 9 : 4) * c.k, vx: -c.vx * 0.05 + Math.cos(a0) * sp + ax * 16 * PZ * aSun, vy: -c.vy * 0.05 + Math.sin(a0) * sp + ay * 16 * PZ * aSun,
+              age: 0, life: c.big ? 0.4 + rnd() * 0.9 : 1 + rnd() * 1.4, s: (0.6 + rnd() * 1.2) * Math.sqrt(c.k), big: c.big });
           }
           c.emit = Math.min(c.emit, 1);
         }
         if (c.shown > 0.05 && (!rep || c.shown > rep.shown || (c.big && !rep.big))) rep = c;
       }
-      const life = c.big ? 2 : 1.4;
+      const life = c.big ? 0.85 : 1.4;
       while (c.hist.length && clock - c.hist[0].t > life) c.hist.shift();
       if (c.hist.length > 200) c.hist.splice(0, c.hist.length - 200);
     }
@@ -1626,13 +1634,15 @@
     return lines;
   }
 
+  let skyFall = 0;
   function drawSky() {
-    const ox = 0, oy = 0, r2 = S * S;
+    // on the first screen the sky is drawn into the well, slowly and turning; beside the text it only drifts. drift.js adds the many small stars
+    const r2 = S * S, x0 = lens.home ? lens.home[0] : cx, y0 = lens.home ? lens.home[1] : cy, ax = Math.max(W, H * 0.7) * 0.72, ay = H * 0.72;
     ctx.fillStyle = 'rgb(235,233,228)';
     for (const s of stars) {
-      const x = (((s.x * W + ox) % W) + W) % W, y = (((s.y * H + oy) % H) + H) % H;
-      if ((x - cx) * (x - cx) + (y - cy) * (y - cy) < r2) continue;      // the planet is in front of them
-      const tw = reduce ? 1 : 0.62 + 0.38 * Math.sin(clock * s.f + s.ph);
+      const u = (s.x + skyFall * (0.7 + 0.6 * s.y)) % 1, r = 1 - u, th = s.y * TAU * 7 + 1.3 * Math.log(1.02 / (r + 0.02)), x = x0 + Math.cos(th) * ax * r, y = y0 + Math.sin(th) * ay * r;
+      if (x < 0 || y < 0 || x > W || y > H || (x - cx) * (x - cx) + (y - cy) * (y - cy) < r2) continue;      // the planet is in front of them
+      const tw = (reduce ? 1 : 0.62 + 0.38 * Math.sin(clock * s.f + s.ph)) * Math.min(1, u * 12);
       ctx.globalAlpha = s.o * tw; ctx.fillRect(x, y, s.s, s.s);
     }
     ctx.globalAlpha = 1;
@@ -1876,6 +1886,8 @@
     }
     return pts;
   }
+  // a point at u (0..1) of a path, between its points too: stepping from one to the next is seen as a stutter
+  function along(pts, u) { const k = clamp(u, 0, 1) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(k)), f = k - i; return [lerp(pts[i][0], pts[i + 1][0], f), lerp(pts[i][1], pts[i + 1][1], f)]; }
   // 1 outside the planet and on its rim, 0 over the river; and whether a path comes over it
   const clearOf = (x, y) => { const r = Math.hypot(x - cx, y - cy); return smooth(S * 0.72, S * 0.94, r); };
   const over = (pts) => pts.some((p) => Math.hypot(p[0] - cx, p[1] - cy) < S * 0.94);
@@ -1910,8 +1922,14 @@
         }
         // something travels down it while the two papers are at work
         if (c.live > 0.15 && !reduce) {
-          const u = (clock * 0.26 + c.i * 0.137 + side * 0.5) % 1, p = pts[Math.floor(u * (pts.length - 1))];
-          ctx.fillStyle = rgba(mix(L.rgb, PALE, 0.4), va * c.live * (hot ? 1 : 0.7) * clearOf(p[0], p[1])); dot(p[0], p[1], hot ? 2.1 : 1.5);
+          const u = (clock * 0.26 + c.i * 0.137 + side * 0.5) % 1, p = along(pts, u), k = va * c.live * (hot ? 1 : 0.7) * clearOf(p[0], p[1]) * smooth(0, 0.07, u) * smooth(1, 0.94, u);
+          // it leaves the moon, draws a short light behind it, and goes out where it arrives
+          if (k > 0.02) {
+            const rgb = mix(L.rgb, PALE, 0.4), q = along(pts, u - 0.035), q2 = along(pts, u - 0.07);
+            ctx.lineWidth = hot ? 1.8 : 1.3; ctx.strokeStyle = rgba(rgb, k * 0.45); ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(p[0], p[1]); ctx.stroke();
+            ctx.strokeStyle = rgba(rgb, k * 0.18); ctx.beginPath(); ctx.moveTo(q2[0], q2[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+            ctx.fillStyle = rgba(rgb, k); dot(p[0], p[1], hot ? 2.1 : 1.5);
+          }
         }
       });
     }
@@ -1953,7 +1971,7 @@
         ctx.strokeStyle = rgba(BONE, 0.5 * aRig); ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]); ctx.lineDashOffset = reduce ? 0 : -clock * 30;
         ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0;
         ctx.fillStyle = rgba(mix(BONE, PALE, 0.4), aRig);
-        for (let j = 0; j < 3; j++) { const u = ((reduce ? 0 : clock * 0.7) + j / 3) % 1, p = pts[Math.floor(u * (pts.length - 1))]; dot(p[0], p[1], 1.8 * PZ); }
+        for (let j = 0; j < 3; j++) { const u = ((reduce ? 0 : clock * 0.7) + j / 3) % 1, p = along(pts, u); dot(p[0], p[1], 1.8 * PZ); }
       }
     }
   }
@@ -2331,7 +2349,7 @@
       if ((work || b.ph === 'born') && !reduce) {
         const u = (clock * 0.8 + b.sc * 3) % 1, v = 1 - u;
         ctx.fillStyle = rgba(mix(GND, PALE, 0.5), 0.85 * b.k * gs.vis);
-        if (round) { const p = round[Math.floor(u * (round.length - 1))]; dot(p[0], p[1], 1.5 * PZ); }
+        if (round) { const p = along(round, u); dot(p[0], p[1], 1.5 * PZ); }
         else dot(v * v * gs.x + 2 * v * u * qx + u * u * b.headX, v * v * gs.y + 2 * v * u * qy + u * u * b.headY, 1.5 * PZ);
       }
     }
@@ -2581,6 +2599,7 @@
 
   function drawImpacts() {
     for (const q of rings) {
+      if (q.t < 0) continue;                                      // the second front, a moment later
       const u = 1 - Math.pow(1 - q.t, 2), r = q.big ? S * (0.2 + 2.6 * u) : (6 + 46 * u) * PZ;
       ctx.strokeStyle = rgba(q.big ? mix(PALE, EMBER, 0.4) : mix(COMC, PALE, 0.4), (1 - q.t) * (q.big ? 0.7 : 0.8)); ctx.lineWidth = q.big ? 2.5 : 1.4;
       ctx.beginPath(); ctx.arc(q.x, q.y, r, 0, TAU); ctx.stroke();
@@ -2598,7 +2617,7 @@
     return [x, y];
   }
 
-  const dustC = [COMC, mix(COMC, EMBER, 0.45)].map((c) => Array.from({ length: 9 }, (_, q) => mix(c, PALE, 0.05625 * q)));
+  const dustC = [COMC, mix(BIGC, WARM, 0.2)].map((c) => Array.from({ length: 9 }, (_, q) => mix(c, PALE, 0.05625 * q)));
   function drawComets() {
     // the dust it sheds, which outlives the head
     const ls = cometB ? cometB.law.s : 1;
@@ -2609,24 +2628,44 @@
     drawDots();
     for (const c of comets) drawComet(c);
   }
+  // the big one: a burning rock that pushes a front of glowing air before it and tears flames backwards
+  function fireball(c, x, y, k, a) {
+    const dir = Math.atan2(c.vy, c.vx), e = c.ph === 'fly' ? smooth(0.25, 1, c.t) : 0.6;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(dir);              // it flies along +x
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 13; i++) {                                 // flames, each with its own flicker
+      const o = (i / 12 - 0.5) * 2, f = 0.55 + 0.45 * Math.sin(clock * (31 + i * 5.3) + i * 2.4), len = (24 + 46 * (1 - o * o)) * k * (0.55 + 0.6 * f);
+      ctx.strokeStyle = rgba(mix(BIGC, WARM, 0.1 + 0.65 * (1 - Math.abs(o)) * f), (0.2 + 0.3 * f) * a); ctx.lineWidth = (1.1 + 1.9 * (1 - Math.abs(o))) * k;
+      ctx.beginPath(); ctx.moveTo(-2 * k, o * 6.4 * k); ctx.quadraticCurveTo(-len * 0.5, o * 9 * k, -len, o * (3 + 3 * f) * k); ctx.stroke();
+    }
+    for (const [wide, al] of [[9, 0.1], [5, 0.16], [2.2, 0.3], [0.8, 0.6]]) {      // the front: one soft bow of light, not lines
+      ctx.strokeStyle = rgba(mix(WARM, PALE, 0.55), al * e * a); ctx.lineWidth = wide * k;
+      ctx.beginPath(); ctx.arc(-2 * k, 0, 11.5 * k, -1 + wide * 0.035, 1 - wide * 0.035); ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
+    const g = ctx.createRadialGradient(2 * k, 0, 0, 0, 0, 8.5 * k);
+    g.addColorStop(0, rgba(PALE, a)); g.addColorStop(0.4, rgba(mix(WARM, PALE, 0.5), a)); g.addColorStop(0.75, rgba(mix(BIGC, WARM, 0.3), 0.9 * a)); g.addColorStop(1, rgba(BIGC, 0));
+    ctx.fillStyle = g; dot(0, 0, 8.5 * k);
+    ctx.restore();
+  }
   function drawComet(c) {
     if (c.shown < 0.01 && c.ph !== 'gone') return;
-    const big = c.big, cc = big ? mix(COMC, EMBER, 0.45) : COMC, a = c.shown, k = c.k * PZ;
+    const big = c.big, cc = big ? BIGC : COMC, a = c.shown, k = c.k * PZ;
     // the light it throws on the ground before it lands
-    if (c.ph === 'fly' && c.end && c.t > 0.45) {
-      const e = smooth(0.45, 1, c.t), gx = cx + c.end[0] * S, gy = cy + c.end[1] * S, gr = (big ? S * 0.9 : 30 * PZ) * (0.6 + 0.4 * e);
+    if (c.ph === 'fly' && c.end && c.t > (big ? 0.1 : 0.45)) {
+      const e = smooth(big ? 0.1 : 0.45, 1, c.t), gx = cx + c.end[0] * S, gy = cy + c.end[1] * S, gr = (big ? S * 0.9 : 30 * PZ) * (0.6 + 0.4 * e);
       const g = ctx.createRadialGradient(gx, gy, 0, gx, gy, gr);
-      g.addColorStop(0, rgba(mix(cc, PALE, 0.5), (big ? 0.3 : 0.22) * e * a)); g.addColorStop(1, rgba(cc, 0));
+      g.addColorStop(0, rgba(mix(cc, PALE, 0.5), (big ? 0.55 : 0.22) * e * a)); g.addColorStop(1, rgba(cc, 0));
       ctx.fillStyle = g; dot(gx, gy, gr);
-      if (big) { ctx.fillStyle = rgba(EMBER, 0.1 * e * a); ctx.fillRect(0, 0, W, H); }
+      if (big && open < 1) { ctx.fillStyle = rgba(BIGC, 0.1 * e * a * (1 - open)); ctx.fillRect(0, 0, W, H); }
     }
     // the tail is the way it came: a ribbon along its own path, widening and fading behind it
     const P = c.hist.map((h) => tailPoint(c, h));
     if (c.ph !== 'gone' && c.x > -1e3) P.push([c.x, c.y]);
-    const n = P.length, fade = c.ph === 'gone' ? Math.max(0, 1 - c.t / (big ? 2 : 1.4)) : 1, ta = (c.ph === 'gone' ? (cometB ? cometB.vis : 1) * aCom : a) * fade;
+    const n = P.length, fade = c.ph === 'gone' ? Math.max(0, 1 - c.t / (big ? 0.7 : 1.4)) : 1, ta = (c.ph === 'gone' ? (cometB ? cometB.vis : 1) * aCom : a) * fade;
     if (n > 2 && ta > 0.01) {
       const head = P[n - 1], tailEnd = P[0];
-      for (const [wid, al, core] of [[big ? 26 : 15, 0.12, false], [big ? 9 : 5.5, 0.3, false], [big ? 2 : 1.2, 0.85, true]]) {
+      for (const [wid, al, core] of [[big ? 17 : 15, big ? 0.2 : 0.12, false], [big ? 8 : 5.5, big ? 0.42 : 0.3, false], [big ? 3.2 : 1.2, 0.85, true]]) {
         const L = [], Rr = [];
         for (let i = 0; i < n; i++) {
           const q = P[i], qa = P[Math.max(0, i - 1)], qb = P[Math.min(n - 1, i + 1)], dx = qb[0] - qa[0], dy = qb[1] - qa[1], m = Math.hypot(dx, dy) || 1;
@@ -2647,7 +2686,7 @@
     let g = ctx.createRadialGradient(x, y, 0, x, y, 28 * k);
     g.addColorStop(0, rgba(mix(cc, PALE, 0.75), 0.75 * a)); g.addColorStop(0.18, rgba(mix(cc, PALE, 0.3), 0.34 * a)); g.addColorStop(0.5, rgba(cc, 0.08 * a)); g.addColorStop(1, rgba(cc, 0));
     ctx.fillStyle = g; dot(x, y, 28 * k);
-    ctx.fillStyle = rgba(mix(cc, PALE, 0.92), a); dot(x, y, 2.6 * k);
+    if (big) fireball(c, x, y, k, a); else { ctx.fillStyle = rgba(mix(cc, PALE, 0.92), a); dot(x, y, 2.6 * k); }
     if (cometB && cometB.rep === c && cometB.ping < 1) { const u = 1 - Math.pow(1 - cometB.ping, 2); ctx.strokeStyle = rgba(cc, (1 - cometB.ping) * 0.8); ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y, 8 + u * 40, 0, TAU); ctx.stroke(); }
     if (hot) brackets(x, y, 14 * k, 0.9); else if (selected === cometB && c.ph === 'fly') halo(x, y, 13 * k, cc);
     // the paper's name rides with one of them, unless it is passing over a moon's
@@ -2768,11 +2807,14 @@
         ctx.textAlign = 'center'; ctx.font = F_MINOR;
         ctx.fillStyle = hot && !isOff ? rgba(e.rgb, 1) : `rgba(235,233,228,${al * 0.92})`; ctx.fillText(beadName(e), e.lx, e.ly);
       } else {
-        const left = Math.cos(e.ang) < 0, x0 = e.x + (left ? -(size + 12) : size + 12);
-        ctx.textAlign = left ? 'right' : 'left';
-        const two = hot || isOff;
-        ctx.font = e.major ? F_NAME : F_MINOR; ctx.fillStyle = `rgba(235,233,228,${al * (e.major ? 1 : 0.8)})`; ctx.fillText(it.label || it.name, x0, e.y - (two ? 7 : 0));
-        if (two) { ctx.font = F_MONO; spaced(0.6); ctx.fillStyle = isOff ? `rgba(141,145,152,${al})` : rgba(e.rgb, 1); ctx.fillText(it.label && !isOff ? it.name.toUpperCase() : tag, x0, e.y + 9); spaced(0); }
+        const left = Math.cos(e.ang) < 0, two = hot || isOff;
+        ctx.font = e.major ? F_NAME : F_MINOR;
+        // where the name would run out of the window it moves in, over or under its moon
+        const nw = ctx.measureText(it.label || it.name).width, out = left ? e.x - size - 12 - nw < 10 : e.x + size + 12 + nw > W - 10;
+        const x0 = out ? (left ? 10 : W - 10) : e.x + (left ? -(size + 12) : size + 12), ny = out ? e.y + (e.y < cy ? -(size + 16) : size + 17) : e.y;
+        ctx.textAlign = left !== out ? 'right' : 'left';
+        ctx.fillStyle = `rgba(235,233,228,${al * (e.major ? 1 : 0.8)})`; ctx.fillText(it.label || it.name, x0, ny - (two ? 7 : 0));
+        if (two) { ctx.font = F_MONO; spaced(0.6); ctx.fillStyle = isOff ? `rgba(141,145,152,${al})` : rgba(e.rgb, 1); ctx.fillText(it.label && !isOff ? it.name.toUpperCase() : tag, x0, ny + 9); spaced(0); }
       }
       ctx.globalAlpha = 1;
     }
@@ -2886,20 +2928,20 @@
     drawKnots();
     drawSunName();
     drawReadout();
-    if (flashK > 0.005) { ctx.fillStyle = `rgba(255,244,232,${(flashK * 0.85 * (1 - open)).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
+    if (flashK > 0.005) { ctx.fillStyle = `rgba(255,232,214,${(flashK * 0.85 * (1 - open)).toFixed(3)})`; ctx.fillRect(0, 0, W, H); }
   }
 
   /* ---------- frame ---------- */
 
   function step(dt) {
-    clock += dt;
+    clock += dt; if (!reduce) skyFall += dt * (0.0025 + 0.0085 * (1 - Read.open) + 0.012 * lens.hot + 0.1 * Read.gather);
     if (intro) {
       intro.t += dt;
       setTime(introTime(intro.t)); appear = clamp(intro.t / 0.7, 0, 1);
       if (intro.t >= INTRO) { intro = null; setTime(T1); }
     } else appear = 1;
-    shakeK = Math.max(0, shakeK - dt / 0.7); flashK = Math.max(0, flashK - dt * (flashK > 0.4 ? 0.7 : 1.6));
-    shakeX = reduce ? 0 : (rnd() - 0.5) * 16 * shakeK * shakeK * zoom; shakeY = reduce ? 0 : (rnd() - 0.5) * 16 * shakeK * shakeK * zoom;
+    shakeK = Math.max(0, shakeK - dt / 0.7); flashK = Math.max(0, flashK - dt * (flashK > 0.35 ? 3.4 : 0.9));      // short and bright, then what it has thrown up is seen
+    { const q = reduce ? 0 : 16 * shakeK * shakeK * zoom * Math.min(1, S / 230); shakeX = (rnd() - 0.5) * q; shakeY = (rnd() - 0.5) * q; }
     if (showIn > 0 && (showIn -= dt) <= 0 && selected && !reduce) perform(selected);
 
     updateLaws(dt);
@@ -2960,8 +3002,9 @@
     if (document.hidden || frozen) { prev = lastRaf = now; paceReset(); return; }
     const beat = Math.min(50, now - lastRaf);                     // how often this screen asks for a picture
     watchPace(now);
-    // about 60 pictures a second, whatever the screen can show; 30 when nobody has touched the page for a minute
-    const quiet = now - lastTouch > 60000 && !intro;
+    // about 60 pictures a second, whatever the screen can show; 30 when nobody has touched the page for a minute and a picture is hard work here:
+    // who only watches sees every step of the small things that move
+    const quiet = now - lastTouch > 60000 && !intro && (stepMs > 6 || now - lastTouch > 600000);
     // while the planet travels or the page scrolls: every picture the screen can show, if this machine draws one in half the time there is
     const swift = Q.fps >= 60 && (Read.place === 'in' || Read.place === 'out' || Math.abs(Read.speed) > 40) && stepMs < beat * 0.55;
     if (!swift && now - prev + beat / 2 < (quiet || Q.fps < 60 ? 27.7 : 14.5)) return;     // the beat nearest to the wanted moment

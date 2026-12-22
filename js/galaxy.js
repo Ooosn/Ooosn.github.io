@@ -144,7 +144,7 @@ vec2 river(float s) {
 }
 float rwidth(float s) { return 0.05 + 0.3 * pow(max(s, 0.0), 1.15); }
 vec2 rnorm(float s) { vec2 t = normalize(river(s + 0.004) - river(s - 0.004)); return vec2(-t.y, t.x); }
-`;
+` + window.RIVER_TONE;
   const VS = `
 attribute vec4 aA;
 attribute vec4 aB;
@@ -177,13 +177,15 @@ void main() {
   vKind = 0.0;
   vec2 p;
   if (kind < 0.5) {
-    float y = -1.08 + mod(aA.y + 1.08 + ft * aA.z, 2.16);
-    p = vec2(aA.x + aA.w * sin(t * 0.25 + seed * 40.0 + y * 2.5), y);
-    alpha *= smoothstep(-1.08, -0.98, y) * (1.0 - smoothstep(0.98, 1.08, y));
+    // the lake: its stars turn slowly toward the middle, denser the nearer they are
+    float q = fract(1.0 - dot(aA.xy, aA.xy) / 1.25 + ft * aA.z * 0.8), r = 1.12 * pow(1.0 - q, 0.62), a = atan(aA.y, aA.x) + 0.9 * log(1.16 / (r + 0.04));
+    p = vec2(cos(a), sin(a)) * r + aA.w * vec2(sin(t * 0.25 + seed * 40.0 + r * 2.5), cos(t * 0.21 + seed * 23.0));
+    alpha *= smoothstep(0.0, 0.06, q) * (1.0 - smoothstep(0.9, 1.0, q)) * (0.8 + 0.5 * q);
   } else if (kind < 1.5) {
-    float s = fract(aA.x + ft * 0.016 * aA.z);
+    // both its arms run to the middle: whatever is in the sky is drawn in here
+    float u = fract(aA.x * 2.0 + ft * 0.032 * aA.z), s = aA.x < 0.5 ? 0.5 * u : 1.0 - 0.5 * u;
     p = river(s) + rnorm(s) * (aA.y + 0.12 * aA.w * sin(t * 0.7 + seed * 30.0)) * rwidth(s);
-    alpha *= smoothstep(0.0, 0.05, s) * (1.0 - smoothstep(0.95, 1.0, s)) * smoothstep(s, s + 0.03, grown);
+    alpha *= smoothstep(0.0, 0.1, u) * (1.0 - smoothstep(0.95, 1.0, u)) * smoothstep(s, s + 0.03, grown);
     col = mix(col, vec3(1.0, 0.74, 0.44), (1.0 - smoothstep(0.0, 0.3, s)) * 0.65);
     wet = 0.5;
     float mid = aA.y * rwidth(s) / 0.045; alpha *= 1.0 + 1.5 * exp(-mid * mid) * uLens.w;       // on the first screen a bright thread runs down its middle
@@ -256,13 +258,13 @@ void main() {
     float h1 = fract(seed * 43.7 + aA.x * 5.3), h2 = fract(seed * 17.9 + aA.y * 8.1), h3 = fract(seed * 71.3 + aA.z * 3.7), h4 = fract(h1 * 91.7 + h3 * 13.1);
     float grain = step(0.5, soft) * (1.0 - step(6.0, size));
     vec3 ice = vec3(0.62, 0.76, 1.0);
-    // two arms: down the first the river comes in, along the second it goes out again; the nearer the middle, the narrower they are
+    // two arms, and the river comes in along both; the nearer the middle, the narrower they are
     float arm = d.y < 0.0 ? -1.0 : 1.0, axis = arm * 1.5708 + (arm > 0.0 ? 0.22 : 0.0), o = sqrt(l * l + R * R * 0.02);
     float off = mod(atan(d.y, d.x) - axis + 3.14159, 6.28318) - 3.14159;
     off *= mix(1.0, h4 < 0.62 ? 0.46 : 1.0, exp(-l * l / (R * R * 1.6)));      // not all of them: between the arms it is never quite empty
     if (grain * step(h1, 0.2) > 0.5) {
       arm = h3 < 0.5 ? -1.0 : 1.0; axis = arm * 1.5708 + (arm > 0.0 ? 0.22 : 0.0);
-      float u = fract(h2 + uEye.z * (0.16 + 0.1 * h4)); if (arm > 0.0) u = 1.0 - u;
+      float u = fract(h2 + uEye.z * (0.16 + 0.1 * h4));
       o = R * 1.75 * exp(-u * 2.2); l = o;
       float g = h4 * 2.0 - 1.0; off = g * (0.16 + 0.75 * g * g);
       alpha = mix(alpha, (0.35 + 0.55 * fract(h1 * 137.0)) * smoothstep(0.0, 0.14, u) * smoothstep(0.0, 0.1, 1.0 - u), k); size = mix(size, min(size, 2.0 * uView.y), k);
@@ -300,7 +302,8 @@ void main() {
         vec2 ax = normalize(uMouth - uCentre + vec2(0.001)), side = vec2(-ax.y, ax.x), c = uMouth + side * (off * 0.5 + off * off * off * 1.2) * uView.x + ax * (h3 - 0.5) * uView.x * 0.3;
         px = mix(mix(px, c, smoothstep(0.0, 0.42, u)), to, smoothstep(0.16, 0.52, u)) + side * sin(u * 6.5 + h2 * 6.0) * hump * (1.0 - u) * uView.x * 0.08;
         inside = max(inside, smoothstep(0.0, 0.12, u));
-        alpha = min(1.0, alpha * (1.0 + 2.4 * hump) + 0.12 * hump) * (1.0 - smoothstep(0.86, 1.0, u));
+        alpha = min(1.0, alpha * (1.0 + 2.0 * hump) + 0.1 * hump) * (1.0 - smoothstep(0.66, 1.0, u));
+        col = mix(col, tone(mix(vec3(0.46, 0.62, 1.0), vec3(0.8, 0.88, 1.0), h3), 0.2 + 0.16 * w), smoothstep(0.2, 0.7, u));
         size *= 1.0 + (0.7 + 1.1 * step(0.9, h3)) * hump;
       }
     }

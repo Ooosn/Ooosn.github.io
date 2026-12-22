@@ -1,13 +1,25 @@
-/* The river, unrolled. On the first screen it is wound up in the planet; whoever goes in unwinds it: it leaves the planet, runs along the top of
-   the page and down beside the papers, and the planet keeps only the stars of the papers. It drifts on by itself. Scrolling gives it a push:
-   it moves with the page, the near stars more than the far ones, and glides on for a while. Nothing in it flashes or falls.
+/* The sky, and the river unrolled.
+   On the first screen the sky falls into the planet: two far arms of stars and what is loose between them turn slowly toward the well, hardly
+   there far out, clearer the nearer they come; inside, galaxy.js takes them over. The pointer on "See more" draws them a little faster.
+   Whoever goes in sees it turned round: the river rises in the middle of the well, thin, faint and warm, winds out over the rim, runs along the
+   top of the page and down beside the papers, and gets cooler and deeper on its way. It drifts on by itself. Scrolling gives it a push: it moves
+   with the page, the near stars more than the far ones, and glides on for a while. Nothing in it flashes or falls.
+   While a film runs, the river beside it takes on a little of the paper's colour.
    One light rests on the rim of the frame around the picture next to the reading line, and slides along it when the page is scrolled.
-   Behind everything, on the first screen too, there is the sky: a far arm of the river across the whole window, so faint that its stars
-   come and go, one after the other. It is what is left to see beside the page in a very wide window.
+   Behind the page a far arm of the river lies across the window, so faint that its stars come and go, one after the other.
    All of it is drawn by the graphics card on a canvas of its own; the script only hands over the places of the pictures.
    Needs window.Read (read.js); without WebGL, or with ?calm, the pictures simply keep their frames. */
 (() => {
   'use strict';
+
+  // the colours of the river from the well (0) to the foot of the page (1): warm, for a moment a little violet, then cooler and deeper. galaxy.js uses them too
+  window.RIVER_TONE = `
+vec3 tone(vec3 c, float f) {
+  c = mix(c, vec3(1.0, 0.8, 0.58), 0.88 * (1.0 - smoothstep(0.02, 0.27, f)));
+  float v = (f - 0.3) / 0.16; c = mix(c, vec3(0.78, 0.7, 1.0), 0.45 * exp(-v * v));
+  return mix(c, vec3(0.42, 0.57, 1.0), 0.34 * smoothstep(0.45, 0.95, f));
+}
+`;
 
   const canvas = document.getElementById('drift'), Read = window.Read;
   if (!canvas || !Read || /[?&]calm\b/.test(location.search)) return;
@@ -16,7 +28,7 @@
 
   const VS = `
 attribute vec4 aS;                                  // four seeds
-attribute vec4 aC;                                  // along -1..1, across -1..1, kind (0 star, 1 light of the frame, 2 haze, -1 star of the sky, 3 haze of the sky), a fifth seed
+attribute vec4 aC;                                  // along -1..1, across -1..1, kind (0 star, 1 light of the frame, 2 haze, -1 star of the sky, 3 haze of the sky, -2 star where the river rises, 4 haze there), a fifth seed
 uniform vec4 uView;                                 // width, height, time, light
 uniform vec4 uGo;                                   // way drifted, speed, px of a pixel, light over the words
 uniform vec4 uBed;                                  // the bed of the river: middle, width; the words: from, to
@@ -29,10 +41,13 @@ uniform vec4 uFrame;                                // the frame: middle, half t
 uniform vec2 uRing;                                 // its light, how far the light is pushed along the rim
 uniform vec3 uTint;
 uniform vec4 uPlanet;                               // the planet: middle, radius; the light of the sky
+uniform vec4 uFall;                                 // how far the sky has fallen, 1 on the first screen, how hard the well draws, how far the top of the page is scrolled away
+uniform vec4 uGlow;                                 // the colour of the paper whose film runs, and how much of it there is
+uniform vec2 uGlowY;                                // the height of its picture; and where the turn of the river ends while the page is not scrolled
 uniform vec4 uName;                                 // what is written under the planet: middle, half the size
 varying mediump vec4 vC;
 varying mediump vec3 vP;
-// the middle of the river at a height; its bends move with it
+${window.RIVER_TONE}// the middle of the river at a height; its bends move with it
 float bed(float y) {
   float q = y - uGo.x * 0.6, k = uBend.x > 0.0 ? smoothstep(uBend.y, uBend.y + 320.0, y) : 1.0;
   return uBed.x + k * uBed.y * (0.24 * sin(q * 3.93 / uView.y + 0.6 + uView.z * 0.021) + 0.06 * sin(q * 0.0097 + 2.0 - uView.z * 0.034));
@@ -64,41 +79,103 @@ vec2 edge(vec4 b, float s, float out1) {
 // the far arm: its middle at x (0..1 across the window), and how much of it can be seen there just now
 float arm(float x) { return uView.y * (0.8 - 0.62 * x + 0.09 * sin(x * 5.2 + 0.6) + 0.02 * sin(x * 13.0)); }
 float seen(float x) { return 0.55 + 0.45 * sin(x * 8.3 + uView.z * 0.075) * sin(x * 3.7 - uView.z * 0.047 + 1.9); }
+// falling into the well: u from 0, far out, to 1, inside it; th its arm. The way is as wide as the window
+float radius(float u) { return mix(0.5 * uPlanet.z, uView.y * 0.74, pow(1.0 - u, 0.86)); }
+vec2 fall(float u, float th) {
+  // each arm comes in from one side of the window and goes round the planet before it is over the rim
+  float r = radius(u), k = r / uPlanet.z - 1.0, a = th - (k > 0.0 ? 2.0 * (1.0 - exp(-2.2 * k)) + 0.3 * k : 2.4 * k), wide = clamp(uView.x / uView.y, 0.8, 2.6);
+  return uPlanet.xy + r * vec2(cos(a) * mix(1.0, wide, smoothstep(uPlanet.z * 1.15, uView.y * 0.7, r)), sin(a));
+}
+// where the river rises: l along it from the middle of the well, n across; r0 is where it has left the planet and becomes the river of path()
+vec2 rise(float l, float n, float r0, float th) {
+  vec2 q = vec2(uBend.z, uBend.y - uBend.x + uBend.w);
+  float r = min(l, r0 + 80.0), k = 0.16 * uPlanet.z * uPlanet.z, a = th + 1.5 * (log(1.0 + k / (r * r + 9.0)) - log(1.0 + k / (r0 * r0)));
+  vec2 e = vec2(cos(a), sin(a)), p = uPlanet.xy + e * r + vec2(-e.y, e.x) * n;
+  float x = uBend.z + (l - r0) * 0.8, d = clamp((uBend.z + 250.0 - x) / 250.0, 0.0, 1.2);
+  p = mix(p, vec2(x, uGlowY.y - uBend.x - n + uBend.w * d * d), smoothstep(r0 - 80.0, r0 + 80.0, l));
+  p.y -= uFall.w * smoothstep(uPlanet.z * 0.85, r0, l);              // the page goes up and takes the river with it, the planet stays
+  return p;
+}
 void main() {
   float z = aS.z, m = aC.w, al, px = uGo.z;
   vec3 col = mix(vec3(0.5, 0.66, 1.0), vec3(0.84, 0.9, 1.0), z);        // the colours of the river in the planet
   vec2 p;
   vP = vec3(aC.xy, aC.z);
-  if (aC.z < -0.5) {
-    // the sky does not move with the page; every star has a slow breath of its own, and most of them are nearly out most of the time
-    float g = aS.y * 2.0 - 1.0, inArm = step(aS.w, 0.8), x = fract(aS.x + uView.z * 0.0004), k = seen(x);
-    vec2 at = vec2(x * uView.x, mix(fract(aS.y * 7.31 + m) * uView.y, arm(x) + uView.y * (g * 0.05 + g * g * g * 0.09 + g * g * g * g * g * 0.2), inArm));
-    float breath = 0.5 + 0.5 * sin(uView.z * (0.16 + 0.34 * z) + m * 43.0), big = step(0.975, m);
+  if (aC.z < -0.5 && aC.z > -1.5) {
+    // every star has a slow breath of its own, and most of them are nearly out most of the time
+    float g = aS.y * 2.0 - 1.0, breath = 0.5 + 0.5 * sin(uView.z * (0.16 + 0.34 * z) + m * 43.0), big = step(0.975, m), inArm = step(aS.w, 0.8);
+    vec2 at, dir = vec2(1.0, 0.0);
+    float len = 1.0;
     col = mix(col, vec3(1.0, 0.8, 0.58), step(0.9, fract(m * 17.3)) * 0.55);
-    al = (0.16 + 0.95 * breath * breath * breath) * (0.4 + 0.6 * z) * mix(0.7, 0.3 + 1.1 * k, inArm) * (1.0 + 0.7 * big);
-    al *= smoothstep(0.0, 0.02, x) * (1.0 - smoothstep(0.98, 1.0, x)) * smoothstep(uPlanet.z * 1.02, uPlanet.z * 1.3, distance(at, uPlanet.xy));
+    if (uFall.y > 0.5) {
+      float u = fract(aS.x + uFall.x * (0.7 + 0.6 * z)), r = radius(u), c = 1.0 - smoothstep(uPlanet.z, uView.y * 0.74, r);
+      float th = inArm > 0.5 ? (fract(m * 7.7) < 0.5 ? -1.2 : 1.94) + g * 0.2 + g * g * g * 0.5 : aS.y * 6.2832;
+      at = fall(u, th); dir = normalize(fall(u + 0.004, th) - at + 0.0001);
+      len = 1.0 + (0.5 + 1.4 * uFall.z) * c * c;                    // near the well one sees that they are drawn
+      al = (0.3 + 0.8 * breath * breath) * (0.4 + 0.6 * z) * mix(0.36, 1.35, c) * mix(0.5, 1.2, inArm) * (1.0 + 0.6 * big) / sqrt(len);
+      al *= smoothstep(0.0, 0.05, u) * smoothstep(uPlanet.z * 0.52, uPlanet.z * 0.8, r);
+      al *= 1.0 - 0.72 * smoothstep(uPlanet.z * 0.92, uPlanet.z, r) * (1.0 - smoothstep(uPlanet.z * 1.12, uPlanet.z * 1.34, r));      // over the land and what stands on it only a breath of them
+    } else {
+      float x = fract(aS.x + uView.z * 0.0014), k = seen(x);
+      at = vec2(x * uView.x, mix(fract(aS.y * 7.31 + m) * uView.y, arm(x) + uView.y * (g * 0.05 + g * g * g * 0.09 + g * g * g * g * g * 0.2), inArm));
+      al = (0.16 + 0.95 * breath * breath * breath) * (0.4 + 0.6 * z) * mix(0.7, 0.3 + 1.1 * k, inArm) * (1.0 + 0.7 * big);
+      al *= smoothstep(0.0, 0.02, x) * (1.0 - smoothstep(0.98, 1.0, x)) * smoothstep(uPlanet.z * 1.02, uPlanet.z * 1.3, distance(at, uPlanet.xy));
+    }
+    al *= smoothstep(0.1, 0.9, abs(uFall.y * 2.0 - 1.0));           // on the way from the one to the other they are out
     // behind the words it is hardly there, behind the pictures not at all
     al *= 1.0 - 0.62 * uView.w * smoothstep(uBed.z - 30.0, uBed.z + 10.0, at.x) * (1.0 - smoothstep(uBed.w, uBed.w + 90.0, at.x));
     for (int i = 0; i < 4; i++) { vec2 d = abs(at - uBox[i].xy) - uBox[i].zw; al *= smoothstep(9.0, 26.0, max(d.x, d.y)); }
     vec2 o = abs(at - uName.xy) - uName.zw; al *= 1.0 - 0.9 * uView.w * (1.0 - smoothstep(0.0, 70.0, max(o.x, o.y)));
     float wide = 0.95 + 0.75 * z * z + 1.3 * big, w = max(wide, px * 1.6);
-    p = at + aC.xy * w; al *= min(1.0, wide / w) * uPlanet.w; vP.z = big * 0.2;
+    p = at + dir * aC.x * w * len + vec2(-dir.y, dir.x) * aC.y * w; al *= min(1.0, wide / w) * uPlanet.w; vP.z = big * 0.2;
     vC = vec4(col, al); gl_Position = vec4(p.x / uView.x * 2.0 - 1.0, 1.0 - p.y / uView.y * 2.0, 0.0, 1.0);
     return;
   }
-  if (aC.z > 2.5) {
-    float x = fract(aS.w + uView.z * 0.0004) * 1.2 - 0.1, r = uView.y * (0.17 + 0.16 * z);
-    p = vec2(x * uView.x, arm(x) + (aS.y - 0.5) * uView.y * 0.1) + aC.xy * vec2(r * 1.7, r);
-    vC = vec4(mix(vec3(0.24, 0.36, 0.86), vec3(0.42, 0.5, 0.95), aS.x), (0.038 + 0.046 * aS.y) * (0.2 + seen(x)) * uPlanet.w * (1.0 - 0.45 * uView.w));
+  if (aC.z > 2.5 && aC.z < 3.5) {
+    float r, c = 1.0; vec2 at;
+    if (uFall.y > 0.5) {
+      float u = fract(aS.w + uFall.x * 0.7), rr = radius(u); c = 1.0 - smoothstep(uPlanet.z * 0.9, uView.y * 0.74, rr);
+      at = fall(u, (aS.y < 0.5 ? -1.2 : 1.94) + (aS.x - 0.5) * 0.5); r = uView.y * (0.13 + 0.1 * z) * mix(1.5, 0.9, c);
+      c = mix(0.35, 1.5, c) * smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.86, 1.0, u));
+    } else {
+      float x = fract(aS.w + uView.z * 0.0014) * 1.2 - 0.1; r = uView.y * (0.17 + 0.16 * z); c = 0.2 + seen(x);
+      at = vec2(x * uView.x, arm(x) + (aS.y - 0.5) * uView.y * 0.1);
+    }
+    p = at + aC.xy * vec2(r * mix(1.7, 1.25, uFall.y), r);
+    vC = vec4(mix(vec3(0.24, 0.36, 0.86), vec3(0.42, 0.5, 0.95), aS.x), (0.038 + 0.046 * aS.y) * c * uPlanet.w * (1.0 - 0.45 * uView.w) * smoothstep(0.1, 0.9, abs(uFall.y * 2.0 - 1.0)));
     vP.z = 2.0; gl_Position = vec4(p.x / uView.x * 2.0 - 1.0, 1.0 - p.y / uView.y * 2.0, 0.0, 1.0);
     return;
   }
+  if (aC.z < -1.5 || aC.z > 3.5) {
+    // where the river rises
+    vec2 o = vec2(uBend.z, uGlowY.y - uBend.x + uBend.w) - uPlanet.xy;
+    float r0 = length(o), th = atan(o.y, o.x), all = r0 + 280.0, depth = 0.4 + 0.7 * z * z, S = uPlanet.z, g = aS.y * 2.0 - 1.0;
+    float l = fract(aS.w - uGo.x * depth / all) * all, f = 0.22 * l / r0;
+    float n = (g * 0.1 + g * g * g * 0.1 + g * g * g * g * g * 0.24) * mix(6.0 + 0.55 * l, uBed.y * 0.34, smoothstep(r0 * 0.55, all, l));
+    float lit = smoothstep(f * 0.75, f * 0.75 + 0.25, uView.w) * (1.0 - 0.45 * clamp(uFall.w / 300.0, 0.0, 1.0));
+    if (aC.z > 3.5) {
+      p = rise(l * 0.86, n * 0.5, r0, th); r0 = S * (0.3 + 0.24 * z) * (0.45 + 0.7 * l / all);
+      vC = vec4(tone(mix(vec3(0.3, 0.38, 0.8), vec3(0.44, 0.5, 0.95), aS.x), f + 0.12), (0.045 + 0.04 * aS.y) * lit * smoothstep(0.0, 0.2, l / all) * (1.0 - smoothstep(0.8, 1.0, l / all)));
+      p += aC.xy * r0; vP.z = 2.6;
+    } else {
+      p = rise(l, n, r0, th);
+      float d = distance(p, uPlanet.xy), w = max(1.0 + 0.75 * z * z * z + 0.9 * step(0.96, m), px * 1.6);
+      al = 1.35 * (0.2 + 0.5 * z * z * z + 0.3 * step(0.95, m)) * (0.8 + 0.2 * sin(uView.z * (0.4 + 0.7 * z) + aS.w * 90.0));
+      al *= smoothstep(0.02 * S, 0.36 * S, l) * mix(0.72, 1.0, smoothstep(0.3 * S, r0 + 60.0, l)) * (1.0 - smoothstep(uBend.z + 20.0, uBend.z + 200.0, p.x));
+      al *= 1.0 - 0.35 * smoothstep(S * 0.9, S, d) * (1.0 - smoothstep(S * 1.2, S * 1.42, d));
+      vC = vec4(tone(col, f), al * lit); p += aC.xy * w; vP.z = 0.0;
+    }
+    gl_Position = vec4(p.x / uView.x * 2.0 - 1.0, 1.0 - p.y / uView.y * 2.0, 0.0, 1.0);
+    return;
+  }
+  float f = 0.6;                                    // where along the river: 0 in the well, 1 at the foot of the page
   if (aC.z > 1.5) {
     // the haze: large, soft, and so faint that it is only seen as depth
     float h0 = mod(aS.w * uSpan + uGo.x * 0.6, uSpan) - uSpan + uView.y + 300.0, r = (0.3 + 0.35 * z) * uBed.y + 40.0;
     p = path(h0, (aS.y - 0.5) * uBed.y * 0.4) + aC.xy * vec2(r, r * 1.5);
     al = (0.018 + 0.024 * aS.x) * (1.0 + 1.6 * uSmall * free(h0)) * smoothstep(0.0, 200.0, h0 - uView.y - 300.0 + uSpan); col = mix(vec3(0.26, 0.36, 0.78), vec3(0.5, 0.66, 1.0), aS.x * 0.6);
     if (h0 < uBend.y) al *= 0.45;
+    f = h0 < uBend.y ? 0.4 : 0.55 + 0.45 * clamp((h0 - uBend.y) / uView.y, 0.0, 1.0); al *= smoothstep(f * 0.75, f * 0.75 + 0.25, uView.w) / max(uView.w, 0.01);
   } else if (aC.z < 0.5) {
     float depth = 0.32 + 0.86 * z * z, s = mod(aS.w * uSpan + uGo.x * depth, uSpan) - uSpan + uView.y + 60.0, g = aS.y * 2.0 - 1.0;
     // nearly all of them in the river, dense in the middle; a few anywhere
@@ -106,13 +183,17 @@ void main() {
     n += sin(uView.z * 0.19 + aS.w * 41.0) * 5.0 * depth + uGo.y * 0.05 * depth * sin((s - uGo.x * 0.6) * 0.0052 + z * 2.0);
     vec2 at = aS.x < 0.95 ? path(s, n) : vec2(aS.y * uView.x, s);
     float x = at.x, y = at.y + cos(uView.z * 0.16 + aS.x * 37.0) * 4.0 * depth;
-    col = mix(col, vec3(1.0, 0.78, 0.52), step(0.88, fract(m * 17.3)) * 0.6);
+    float top = uBed.x - uBend.x - uBend.z + uBend.x * 1.5708;
+    f = uBend.x < 1.0 ? 0.6 : s < uBend.y ? mix(0.55, 0.22, clamp((uBend.y - s) / top, 0.0, 1.0)) : 0.55 + 0.45 * clamp((s - uBend.y) / uView.y, 0.0, 1.0);
+    col = tone(mix(col, vec3(1.0, 0.78, 0.52), step(0.88, fract(m * 17.3)) * 0.6), f);
+    float by = (at.y - uGlowY.x) / (0.24 * uView.y); col = mix(col, uGlow.rgb, 0.72 * uGlow.w * exp(-by * by));
     float big = step(0.993, m), wide = 1.05 + 0.85 * z * z * z + 1.1 * step(0.95, m) + 6.0 * big;
-    al = 1.6 * (0.2 + 0.5 * z * z * z + 0.3 * step(0.95, m)) * (0.8 + 0.2 * sin(uView.z * (0.4 + 0.7 * z) + aS.w * 90.0));
+    al = 1.4 * (0.2 + 0.5 * z * z * z + 0.3 * step(0.95, m)) * (0.8 + 0.2 * sin(uView.z * (0.4 + 0.7 * z) + aS.w * 90.0));
     // over the words nothing bright and nothing large
     float words = smoothstep(uBed.z - 30.0, uBed.z + 10.0, x) * (1.0 - smoothstep(uBed.w, uBed.w + 90.0, x)) * (1.0 - free(y));
     if (uBend.x > 0.0) words *= smoothstep(uBend.y - uBend.x + 34.0, uBend.y - uBend.x + 60.0, y);
     al = mix(al, min(al * uGo.w, uGo.w * 0.5), words); wide = mix(wide, min(wide, 1.3), words); big *= 1.0 - step(0.5, words);
+    al *= smoothstep(f * 0.75, f * 0.75 + 0.25, uView.w) / max(uView.w, 0.01);      // on entering it is lit from the well on, not everywhere at once
     // it comes out of the planet, thin and faint at first
     if (uBend.x > 0.0) al *= mix(1.0, smoothstep(uBend.z, uBend.z + 190.0, x), step(s, uBend.y));
     // the pictures lie in front of it
@@ -139,10 +220,10 @@ void main() {
 precision mediump float;
 varying mediump vec4 vC;
 varying mediump vec3 vP;
-uniform mediump vec3 uDisc;                         // the planet in pixels: there is no haze in it
+uniform mediump vec4 uDisc;                         // the planet in pixels: there is no haze in it, but on the first screen (w = 1) it goes on into the well
 void main() {
   float d = dot(vP.xy, vP.xy), a;
-  if (vP.z > 1.5) a = max(0.0, exp(-d * 3.2) - 0.0408) * (uDisc.z > 0.0 ? smoothstep(uDisc.z * 0.85, uDisc.z * 1.9, distance(gl_FragCoord.xy, uDisc.xy)) : 1.0);        // haze
+  if (vP.z > 1.5) a = max(0.0, exp(-d * 3.2) - 0.0408) * (uDisc.z > 0.0 && vP.z < 2.5 ? max(uDisc.w * 0.6, smoothstep(uDisc.z * 0.85, uDisc.z * 1.9, distance(gl_FragCoord.xy, uDisc.xy))) : 1.0);        // haze
   else if (vP.z > 0.9) { float k = 1.0 - vP.x * vP.x; a = (1.0 - vP.y * vP.y) * k * k; }      // the light on the rim
   else if (vP.z > 0.1) a = max(0.0, exp(-d * 34.0) + 0.16 * (exp(-d * 4.5) - 0.0111));       // a bright star and its glow
   else a = max(0.0, exp(-d * 3.4) - 0.0334);                    // a star is a small Gaussian
@@ -152,7 +233,7 @@ void main() {
 }`;
 
   // a light of the frame bends around the corners, so it is made of pieces; everything else is one square
-  const small = phone(), N = small ? 1500 : 8000, M = 1, FOG = small ? 7 : 18, SKY = small ? 0 : 3200, FAR = small ? 0 : 9, ALL = FAR + SKY + M + FOG + N, SEG = 14;
+  const small = phone(), N = small ? 1500 : 8000, M = 1, FOG = small ? 7 : 18, SKY = small ? 0 : 3200, FAR = small ? 0 : 9, RISE = small ? 0 : 1400, MIST = small ? 0 : 7, ALL = FAR + SKY + MIST + RISE + M + FOG + N, SEG = 14;
   let gl = null, U = null, ok = false, w = 1, h = 1, left = 0, top = 0, ratio = 1;
   function setup() {
     if (gl.isContextLost()) return;
@@ -163,11 +244,11 @@ void main() {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { console.error(gl.getProgramInfoLog(p)); return; }
     let st = 20261222;
     const rnd = () => { st = Math.imul(st ^ st >>> 15, 1 | st) + 0x6D2B79F5 | 0; let t = st ^ st >>> 7; t = Math.imul(t ^ t >>> 14, 61 | t); return ((t ^ t >>> 12) >>> 0) / 4294967296; };
-    const v = new Float32Array((M * (SEG + 1) + (FAR + SKY + FOG + N) * 2) * 16), ix = new Uint16Array((M * SEG + FAR + SKY + FOG + N) * 6);
+    const v = new Float32Array((M * (SEG + 1) + (FAR + SKY + MIST + RISE + FOG + N) * 2) * 16), ix = new Uint16Array((M * SEG + FAR + SKY + MIST + RISE + FOG + N) * 6);
     let q = 0, n = 0;
     for (let i = 0; i < ALL; i++) {
-      // the sky first, then the frame, the haze and the stars, so that a slow machine can leave out the last of them
-      const o = i - FAR - SKY, kind = i < FAR ? 3 : o < 0 ? -1 : o < M ? 1 : o < M + FOG ? 2 : 0, seg = kind === 1 ? SEG : 1, s = [rnd(), rnd(), rnd(), rnd()], c = rnd();
+      // the sky first, then where the river rises, then the frame, the haze and the stars, so that a slow machine can leave out the last of them
+      const o = i - FAR - SKY - MIST - RISE, kind = i < FAR ? 3 : i < FAR + SKY ? -1 : i < FAR + SKY + MIST ? 4 : o < 0 ? -2 : o < M ? 1 : o < M + FOG ? 2 : 0, seg = kind === 1 ? SEG : 1, s = [rnd(), rnd(), rnd(), rnd()], c = rnd();
       for (let k = 0; k <= seg; k++) for (const across of [-1, 1]) { v.set([s[0], s[1], s[2], s[3], k / seg * 2 - 1, across, kind, c], q * 8); q++; }
       for (let k = seg; k > 0; k--) { const e = q - k * 2; ix.set([e - 2, e - 1, e, e, e - 1, e + 1], n); n += 6; }
     }
@@ -176,7 +257,7 @@ void main() {
     gl.useProgram(p);
     for (const [name, off] of [['aS', 0], ['aC', 16]]) { const l = gl.getAttribLocation(p, name); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 4, gl.FLOAT, false, 32, off); }
     U = {};
-    for (const n of ['uView', 'uGo', 'uBed', 'uBend', 'uSpan', 'uBox', 'uGap', 'uSmall', 'uDisc', 'uPlanet', 'uName', 'uFrame', 'uRing', 'uTint']) U[n] = gl.getUniformLocation(p, n);
+    for (const n of ['uView', 'uGo', 'uBed', 'uBend', 'uSpan', 'uBox', 'uGap', 'uSmall', 'uDisc', 'uPlanet', 'uFall', 'uGlow', 'uGlowY', 'uName', 'uFrame', 'uRing', 'uTint']) U[n] = gl.getUniformLocation(p, n);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.clearColor(0, 0, 0, 0);
     ok = true;
   }
@@ -193,7 +274,9 @@ void main() {
 
   const boxes = new Float32Array(16), spots = new Float32Array(9), NOWHERE = [-1e4, -1e4, 1, 1];
   const calm = 9;
-  let running = false, last = 0, time = 0, way = 0, v = 0, light = 0, sky = 0, late = 0, seen = 0, share = 1, slide = 0;
+  let running = false, last = 0, time = 0, way = 0, v = 0, light = 0, sky = 0, late = 0, seen = 0, share = 1, slide = 0, fallen = 0, pull = 0, near = false, glow = 0, lamp = null;
+  const more = document.querySelector('.more');
+  if (more) { more.addEventListener('pointerenter', (e) => { near = e.pointerType !== 'touch'; }); more.addEventListener('pointerleave', () => { near = false; }); }
   function size() {
     const strip = phone();
     left = 0; top = strip ? Read.dock.h : 0;
@@ -212,12 +295,13 @@ void main() {
     requestAnimationFrame(frame);
     if (document.hidden) { last = now; return; }
     const gap = now - last, dt = Math.min(0.05, Math.max(0.001, gap / 1000));
-    if (home && light < 0.01) {                                     // only the sky, which needs no more than 20 pictures a second
-      if (gap < 46) return;
+    if (home && light < 0.01) {                                     // only the sky, which needs no more than 30 pictures a second
+      if (gap < 30) return;
       light = 0;
     }
     const inside = Read.place === 'text' || (Read.place === 'in' && Read.open > 0.6);
     if (!home && !inside && light < 0.01 && gap < 40) return;       // the planet is on its way: the graphics card is needed there
+    if (Read.place === 'in' && gap < 14) return;                    // and 60 pictures a second are enough for the river until it has arrived
     const rest = !home && Math.abs(v) < 12 && Read.speed === 0 && !Read.frame.v && light > 0.99;
     if (rest && gap < 30) return;                                   // at rest 30 pictures a second are plenty
     last = now;
@@ -230,30 +314,35 @@ void main() {
     v += ((more && push ? push : calm) - v) * (1 - Math.exp(-dt * (more && push ? 3.6 : 0.8)));
     way += v * dt;
     const to = clamp(-v / 200, -1, 1) * (Math.abs(v) > 14 ? 1 : 0); slide += (to - slide) * (1 - Math.exp(-dt * (Math.abs(to) > Math.abs(slide) ? 4 : 1.6)));
+    // the well draws harder under the pointer, and once more before the river comes out of it
+    pull += ((home && near ? 1 : 0) - pull) * (1 - Math.exp(-dt * 3)); fallen = (fallen + Math.min(0.1, gap / 1000) * (0.0095 + 0.02 * pull + 0.14 * Read.gather)) % 1000;
+    const playing = Read.playing && Read.figs.find((f) => f.id === Read.playing); if (playing) lamp = playing;
+    glow += ((playing ? 1 : 0) - glow) * (1 - Math.exp(-dt * 2.2));
     if (!ok) return;
 
     const y0 = window.scrollY, F = Read.frame, P = Read.planet, words = !home && light > 0;
-    let n = 0, side = null;
+    let n = 0;
     boxes.fill(-1e4);
     if (words) for (const f of Read.figs) {
       const b = place(f, y0);
       if (n < 4 && b[1] - b[3] < h + 40 && b[1] + b[3] > -40) boxes.set(b, n++ * 4);
-      if (f.side) side = f;
     }
     const bed = Read.bed, turn = bed.y + bed.r - y0;
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.uniform4f(U.uView, w, h, time, light);
     gl.uniform4f(U.uGo, way, v, 1 / ratio, bed.words ? 0.3 : 0.6);
-    gl.uniform4f(U.uPlanet, P.x, P.y, P.r, small ? 0 : sky); gl.uniform3f(U.uDisc, P.x * ratio, (h - P.y) * ratio, small ? 0 : P.r * ratio);
+    gl.uniform4f(U.uPlanet, P.x, P.y, P.r, small ? 0 : sky); gl.uniform4f(U.uDisc, P.x * ratio, (h - P.y) * ratio, small ? 0 : P.r * ratio, clamp(1 - Read.open * 2, 0, 1));
+    gl.uniform4f(U.uFall, fallen, 1 - Read.open, pull, bed.r ? Math.min(y0, 460) : 0);
+    gl.uniform4f(U.uGlow, lamp ? lamp.c[0] : 0, lamp ? lamp.c[1] : 0, lamp ? lamp.c[2] : 0, glow); gl.uniform2f(U.uGlowY, lamp ? lamp.y + lamp.h / 2 - y0 - top : 0, bed.y + bed.r);
     const D = Read.dock, half = D.name / 2; gl.uniform4f(U.uName, D.x, D.y + D.r * 0.97 + 32 * Read.size + half, 190 * Read.size, half);
-    gl.uniform4f(U.uBed, bed.x - left, bed.w, side ? side.x - left : -1e4, side ? bed.words - left : 1e4);
+    gl.uniform4f(U.uBed, bed.x - left, bed.w, bed.words ? bed.left - left : -1e4, bed.words ? bed.words - left : 1e4);
     gl.uniform4f(U.uBend, bed.r, turn, bed.from - left, bed.dip); gl.uniform1f(U.uSpan, h + 120 + (bed.r ? bed.x + bed.r : 0));
     let k = 0; spots.fill(0);
     for (const [a0, a1] of Read.gaps) if (k < 3 && a1 - y0 - top > 0 && a0 - y0 - top < h && a1 - a0 > 60) spots.set([a0 - y0 - top, Math.min(a1 - y0 - top, h + 400), a1 > 9e5 ? 1 : 0.6], k++ * 3);
     gl.uniform3fv(U.uGap, spots); gl.uniform1f(U.uSmall, bed.words ? 0 : 1); gl.uniform4fv(U.uBox, boxes);
     const a = place(F.on && F, y0); gl.uniform4f(U.uFrame, a[0], a[1], a[2], a[3]); gl.uniform2f(U.uRing, F.on && Read.place === 'text' ? 1 : 0, slide); gl.uniform3f(U.uTint, F.c[0], F.c[1], F.c[2]);
-    gl.drawElements(gl.TRIANGLES, (FAR + SKY + (home && !light ? 0 : M * SEG + FOG + Math.round(N * share))) * 6, gl.UNSIGNED_SHORT, 0);
+    gl.drawElements(gl.TRIANGLES, (FAR + SKY + (home && !light ? 0 : MIST + RISE + M * SEG + FOG + Math.round(N * share))) * 6, gl.UNSIGNED_SHORT, 0);
   }
   function start() {
     if (running) return;
